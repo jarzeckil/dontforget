@@ -75,6 +75,26 @@ class TaskDatabaseTest {
     }
 
     @Test
+    fun undoingRecurringCompletionRemovesItsGeneratedNextOccurrence() = runBlocking {
+        val repository = TaskRepository(database)
+        val date = LocalDate.of(2026, 8, 27)
+        val taskId = repository.createTask(
+            title = "Gym",
+            dateEpochDay = date.toEpochDay(),
+            recurrenceType = RecurrenceType.DAILY,
+            recurrenceIntervalDays = null
+        )
+
+        repository.completeTask(taskId, completedAt = 100L)
+        repository.uncompleteTask(taskId)
+
+        assertEquals(
+            emptyList<Long>(),
+            database.taskDao().getTasksForDate(date.plusDays(1).toEpochDay()).map { it.id }
+        )
+    }
+
+    @Test
     fun dateQueryDoesNotReturnTasksFromOtherDays() = runBlocking {
         val repository = TaskRepository(database)
         val today = LocalDate.of(2026, 8, 27)

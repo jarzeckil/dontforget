@@ -1,6 +1,13 @@
 package com.jarzeckil.dontforget
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,34 +20,36 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -53,52 +62,86 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jarzeckil.dontforget.data.RecurrenceType
 import com.jarzeckil.dontforget.data.TaskEntity
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
-private val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")
+private val fullDateFormatter: DateTimeFormatter
+    get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
+private val mediumDateFormatter: DateTimeFormatter
+    get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+
+private enum class AppDestination { TODAY, HISTORY }
 
 @Composable
 fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
     val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
+    val completedTasks by viewModel.completedTasks.collectAsStateWithLifecycle()
     val todayDate by viewModel.todayDate.collectAsStateWithLifecycle()
+    var destination by rememberSaveable { mutableStateOf(AppDestination.TODAY) }
     var showTaskSheet by rememberSaveable { mutableStateOf(openAddTask) }
     var selectedTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selectedTask = todayTasks.firstOrNull { it.id == selectedTaskId }
+    val selectedTask = remember(selectedTaskId, todayTasks, completedTasks) {
+        (todayTasks + completedTasks).firstOrNull { it.id == selectedTaskId }
+    }
 
-    TodayScreen(
-        date = todayDate,
-        tasks = todayTasks,
-        onAddTask = {
-            selectedTaskId = null
-            showTaskSheet = true
-        },
-        onEditTask = { task ->
-            selectedTaskId = task.id
-            showTaskSheet = true
-        },
-        onCompleteTask = viewModel::completeTask,
-        onUncompleteTask = viewModel::uncompleteTask,
-        onDeleteTask = viewModel::deleteTask,
-    )
+    BackHandler(enabled = destination == AppDestination.HISTORY) {
+        destination = AppDestination.TODAY
+    }
+
+    fun addTask() {
+        selectedTaskId = null
+        showTaskSheet = true
+    }
+
+    fun editTask(task: TaskEntity) {
+        selectedTaskId = task.id
+        showTaskSheet = true
+    }
+
+    when (destination) {
+        AppDestination.TODAY -> TodayScreen(
+            date = todayDate,
+            tasks = todayTasks,
+            onAddTask = ::addTask,
+            onEditTask = ::editTask,
+            onCompleteTask = viewModel::completeTask,
+            onUncompleteTask = viewModel::uncompleteTask,
+            onOpenHistory = { destination = AppDestination.HISTORY }
+        )
+
+        AppDestination.HISTORY -> HistoryScreen(
+            tasks = completedTasks,
+            onBack = { destination = AppDestination.TODAY },
+            onEditTask = ::editTask,
+            onUncompleteTask = viewModel::uncompleteTask
+        )
+    }
 
     if (showTaskSheet) {
         TaskEditorSheet(
@@ -131,48 +174,125 @@ private fun TodayScreen(
     onEditTask: (TaskEntity) -> Unit,
     onCompleteTask: (Long) -> Unit,
     onUncompleteTask: (Long) -> Unit,
-    onDeleteTask: (TaskEntity) -> Unit,
+    onOpenHistory: () -> Unit,
+) {
+    val activeTasks = tasks.filterNot(TaskEntity::completed)
+    val completedToday = tasks.filter(TaskEntity::completed)
+    var completedExpanded by remember(activeTasks.isEmpty()) {
+        mutableStateOf(activeTasks.isEmpty())
+    }
+
+    TaskListScaffold(
+        title = stringResource(R.string.today),
+        subtitle = date.format(fullDateFormatter),
+        onAddTask = onAddTask,
+        historyAction = onOpenHistory
+    ) { contentPadding ->
+        if (tasks.isEmpty()) {
+            EmptyState(
+                title = stringResource(R.string.all_clear_today),
+                subtitle = stringResource(R.string.add_task_supporting),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (activeTasks.isNotEmpty()) {
+                    item(key = "active-tasks") {
+                        TaskGroup(
+                            tasks = activeTasks,
+                            onEditTask = onEditTask,
+                            onToggleTask = { task -> onCompleteTask(task.id) }
+                        )
+                    }
+                }
+
+                if (completedToday.isNotEmpty()) {
+                    item(key = "completed-header") {
+                        CompletedSectionHeader(
+                            count = completedToday.size,
+                            expanded = completedExpanded,
+                            onClick = { completedExpanded = !completedExpanded }
+                        )
+                    }
+                    item(key = "completed-today") {
+                        AnimatedVisibility(
+                            visible = completedExpanded,
+                            enter = fadeIn() + scaleIn(initialScale = 0.98f),
+                            exit = fadeOut() + scaleOut(targetScale = 0.98f)
+                        ) {
+                            TaskGroup(
+                                tasks = completedToday,
+                                onEditTask = onEditTask,
+                                onToggleTask = { task -> onUncompleteTask(task.id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryScreen(
+    tasks: List<TaskEntity>,
+    onBack: () -> Unit,
+    onEditTask: (TaskEntity) -> Unit,
+    onUncompleteTask: (Long) -> Unit
 ) {
     TaskListScaffold(
-        onAddTask = onAddTask
+        title = stringResource(R.string.completed),
+        onAddTask = {},
+        showFab = false,
+        backAction = onBack
     ) { contentPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-        ) {
-            ScreenHeader(
-                title = "Today",
-                subtitle = date.format(dateFormatter)
+        if (tasks.isEmpty()) {
+            EmptyState(
+                title = stringResource(R.string.no_completed_tasks),
+                subtitle = stringResource(R.string.completed_tasks_supporting),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding)
             )
-
-            if (tasks.isEmpty()) {
-                EmptyState(
-                    title = "No tasks today",
-                    subtitle = "Tap the plus button to add something to remember.",
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Spacer(Modifier.height(4.dp))
+        } else {
+            val groupedTasks = remember(tasks) {
+                tasks.groupBy { task ->
+                    task.completedAt?.let { timestamp ->
+                        Instant.ofEpochMilli(timestamp)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                    } ?: LocalDate.ofEpochDay(task.dateEpochDay)
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                groupedTasks.forEach { (date, dateTasks) ->
+                    item(key = "history-date-$date") {
+                        Text(
+                            text = date.format(mediumDateFormatter),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    items(tasks, key = { it.id }) { task ->
-                        TaskRow(
-                            task = task,
-                            onToggle = {
-                                if (task.completed) {
-                                    onUncompleteTask(task.id)
-                                } else {
-                                    onCompleteTask(task.id)
-                                }
-                            },
-                            onEdit = { onEditTask(task) },
-                            onDelete = { onDeleteTask(task) }
+                    item(key = "history-group-$date") {
+                        TaskGroup(
+                            tasks = dateTasks,
+                            onEditTask = onEditTask,
+                            onToggleTask = { task -> onUncompleteTask(task.id) }
                         )
                     }
                 }
@@ -181,87 +301,177 @@ private fun TodayScreen(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskListScaffold(
+    title: String,
+    subtitle: String? = null,
     onAddTask: () -> Unit,
+    showFab: Boolean = true,
+    historyAction: (() -> Unit)? = null,
+    backAction: (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit
 ) {
+    val addTaskDescription = stringResource(R.string.add_task)
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddTask,
-                icon = { PlusIcon() },
-                text = { Text("Add task") },
-                shape = RoundedCornerShape(18.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Column {
+                        Text(text = title, style = MaterialTheme.typography.headlineLarge)
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    if (backAction != null) {
+                        IconButton(onClick = backAction) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_arrow_back),
+                                contentDescription = stringResource(R.string.back)
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (historyAction != null) {
+                        IconButton(onClick = historyAction) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_history),
+                                contentDescription = stringResource(R.string.open_completed_tasks)
+                            )
+                        }
+                    }
+                },
+                scrollBehavior = scrollBehavior
             )
+        },
+        floatingActionButton = {
+            if (showFab) {
+                FloatingActionButton(
+                    onClick = onAddTask,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .semantics { contentDescription = addTaskDescription },
+                    shape = RoundedCornerShape(22.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add),
+                        contentDescription = null,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
         },
         content = content
     )
 }
 
 @Composable
-private fun ScreenHeader(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp)
+private fun TaskGroup(
+    tasks: List<TaskEntity>,
+    onEditTask: (TaskEntity) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            tasks.forEachIndexed { index, task ->
+                TaskRow(
+                    task = task,
+                    onToggle = { onToggleTask(task) },
+                    onEdit = { onEditTask(task) }
+                )
+                if (index < tasks.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(
+                        modifier = Modifier.padding(start = 72.dp, end = 20.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletedSectionHeader(
+    count: Int,
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyLarge,
+            text = stringResource(R.string.completed_count, count),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_expand_more),
+            contentDescription = stringResource(
+                if (expanded) R.string.collapse_completed_tasks else R.string.expand_completed_tasks
+            ),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp)
         )
     }
 }
 
 @Composable
 private fun EmptyState(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center
+    Column(
+        modifier = modifier.padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CheckIcon(
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(24.dp)
+            )
         }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -269,10 +479,15 @@ private fun EmptyState(title: String, subtitle: String, modifier: Modifier = Mod
 private fun TaskRow(
     task: TaskEntity,
     onToggle: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
+    val completionDescription = stringResource(
+        if (task.completed) R.string.uncomplete_task else R.string.complete_task,
+        task.title
+    )
+    val completionState = stringResource(
+        if (task.completed) R.string.completed_state else R.string.not_completed_state
+    )
     val controlColor by animateColorAsState(
         targetValue = if (task.completed) {
             MaterialTheme.colorScheme.primary
@@ -289,137 +504,76 @@ private fun TaskRow(
         },
         label = "task completion outline"
     )
+    val checkScale by animateFloatAsState(
+        targetValue = if (task.completed) 1f else 0.65f,
+        label = "task completion check scale"
+    )
 
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .clickable(onClick = onEdit)
-            .semantics { contentDescription = "Task ${task.title}" },
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp
+            .semantics { contentDescription = task.title },
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .toggleable(
+                    value = task.completed,
+                    role = Role.Checkbox,
+                    onValueChange = { onToggle() }
+                )
+                .semantics {
+                    contentDescription = completionDescription
+                    stateDescription = completionState
+                },
+            contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(controlColor)
-                    .border(1.5.dp, outlineColor, CircleShape)
-                    .clickable(
-                        role = Role.Checkbox,
-                        onClick = onToggle
-                    )
-                    .semantics {
-                        contentDescription = if (task.completed) {
-                            "Uncomplete task ${task.title}"
-                        } else {
-                            "Complete task ${task.title}"
-                        }
-                    },
+                    .size(24.dp)
+                    .background(controlColor, CircleShape)
+                    .border(
+                        width = if (task.completed) 0.dp else 1.5.dp,
+                        color = outlineColor,
+                        shape = CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (task.completed) {
-                    CheckIcon(
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.size(16.dp))
-            Text(
-                text = task.title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (task.completed) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None
-            )
-            Box {
-                IconButton(
-                    onClick = { menuExpanded = true },
-                    modifier = Modifier.semantics {
-                        contentDescription = "Actions for ${task.title}"
-                    }
-                ) {
-                    OverflowIcon()
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Delete") },
-                        onClick = {
-                            menuExpanded = false
-                            onDelete()
-                        }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .scale(checkScale)
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlusIcon() {
-    val iconColor = MaterialTheme.colorScheme.onPrimaryContainer
-    Canvas(Modifier.size(24.dp)) {
-        val strokeWidth = 2.dp.toPx()
-        val center = size.width / 2f
-        drawLine(
-            color = iconColor,
-            start = androidx.compose.ui.geometry.Offset(center, 5.dp.toPx()),
-            end = androidx.compose.ui.geometry.Offset(center, size.height - 5.dp.toPx()),
-            strokeWidth = strokeWidth
-        )
-        drawLine(
-            color = iconColor,
-            start = androidx.compose.ui.geometry.Offset(5.dp.toPx(), center),
-            end = androidx.compose.ui.geometry.Offset(size.width - 5.dp.toPx(), center),
-            strokeWidth = strokeWidth
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = task.title,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (task.completed) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-@Composable
-private fun OverflowIcon() {
-    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(24.dp)) {
-        val dotRadius = 1.5.dp.toPx()
-        val center = size.width / 2f
-        drawCircle(iconColor, dotRadius, androidx.compose.ui.geometry.Offset(center, 6.dp.toPx()))
-        drawCircle(iconColor, dotRadius, androidx.compose.ui.geometry.Offset(center, center))
-        drawCircle(iconColor, dotRadius, androidx.compose.ui.geometry.Offset(center, size.height - 6.dp.toPx()))
-    }
-}
-
-@Composable
-private fun CheckIcon(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val strokeWidth = 2.5.dp.toPx()
-        drawLine(
-            color = color,
-            start = androidx.compose.ui.geometry.Offset(size.width * 0.2f, size.height * 0.52f),
-            end = androidx.compose.ui.geometry.Offset(size.width * 0.43f, size.height * 0.75f),
-            strokeWidth = strokeWidth
-        )
-        drawLine(
-            color = color,
-            start = androidx.compose.ui.geometry.Offset(size.width * 0.43f, size.height * 0.75f),
-            end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.28f),
-            strokeWidth = strokeWidth
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskEditorSheet(
     task: TaskEntity?,
@@ -439,6 +593,7 @@ private fun TaskEditorSheet(
         mutableStateOf(task?.recurrenceIntervalDays?.toString().orEmpty())
     }
     var recurrenceExpanded by remember { mutableStateOf(false) }
+    var editorMenuExpanded by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var titleError by remember { mutableStateOf(false) }
     var intervalError by remember { mutableStateOf(false) }
@@ -471,7 +626,7 @@ private fun TaskEditorSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.imePadding()
     ) {
@@ -483,23 +638,53 @@ private fun TaskEditorSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = if (task == null) "New task" else "Edit task",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(if (task == null) R.string.new_task else R.string.edit_task),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                if (task != null) {
+                    Box {
+                        IconButton(onClick = { editorMenuExpanded = true }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_more_vert),
+                                contentDescription = stringResource(R.string.task_actions)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = editorMenuExpanded,
+                            onDismissRequest = { editorMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete_task)) },
+                                onClick = {
+                                    editorMenuExpanded = false
+                                    onDelete(task)
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_delete),
+                                        contentDescription = null
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
-            OutlinedTextField(
+            androidx.compose.material3.TextField(
                 value = title,
                 onValueChange = {
                     title = it
                     titleError = false
                 },
-                label = { Text("Task title") },
-                placeholder = { Text("What do you need to remember?") },
-                singleLine = true,
+                label = { Text(stringResource(R.string.task_title)) },
+                placeholder = { Text(stringResource(R.string.task_title_placeholder)) },
+                supportingText = if (titleError) ({ Text(stringResource(R.string.enter_title)) }) else null,
                 isError = titleError,
-                supportingText = if (titleError) ({ Text("Enter a title") }) else null,
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -508,71 +693,80 @@ private fun TaskEditorSheet(
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = { submitTask() }),
-                shape = RoundedCornerShape(18.dp)
+                shape = MaterialTheme.shapes.medium
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Date", style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)
-                ) {
-                    Text(
-                        text = date.format(dateFormatter),
-                        modifier = Modifier.weight(1f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Start
-                    )
-                }
-            }
-
-            ExposedDropdownMenuBox(
-                expanded = recurrenceExpanded,
-                onExpandedChange = { recurrenceExpanded = !recurrenceExpanded }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = recurrenceLabel(recurrence),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Repeat") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(recurrenceExpanded) },
-                    modifier = Modifier
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp)
-                )
-                ExposedDropdownMenu(
-                    expanded = recurrenceExpanded,
-                    onDismissRequest = { recurrenceExpanded = false }
-                ) {
-                    RecurrenceType.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(recurrenceLabel(option)) },
-                            onClick = {
-                                recurrence = option
-                                recurrenceExpanded = false
-                                intervalError = false
-                            }
+                FilterChip(
+                    selected = false,
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            text = date.format(mediumDateFormatter),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_calendar),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+                Box {
+                    FilterChip(
+                        selected = recurrence != RecurrenceType.NONE,
+                        onClick = { recurrenceExpanded = true },
+                        label = { Text(recurrenceLabel(recurrence)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_repeat),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
+                    DropdownMenu(
+                        expanded = recurrenceExpanded,
+                        onDismissRequest = { recurrenceExpanded = false }
+                    ) {
+                        RecurrenceType.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(recurrenceLabel(option)) },
+                                onClick = {
+                                    recurrence = option
+                                    recurrenceExpanded = false
+                                    intervalError = false
+                                }
+                            )
+                        }
                     }
                 }
             }
 
-            if (recurrence == RecurrenceType.EVERY_X_DAYS) {
-                OutlinedTextField(
+            AnimatedVisibility(visible = recurrence == RecurrenceType.EVERY_X_DAYS) {
+                androidx.compose.material3.TextField(
                     value = intervalText,
                     onValueChange = {
                         intervalText = it.filter(Char::isDigit)
                         intervalError = false
                     },
-                    label = { Text("Repeat every how many days?") },
-                    singleLine = true,
+                    label = { Text(stringResource(R.string.every_how_many_days)) },
+                    supportingText = if (intervalError) ({
+                        Text(stringResource(R.string.enter_positive_number))
+                    }) else null,
                     isError = intervalError,
-                    supportingText = if (intervalError) ({ Text("Enter a number greater than zero") }) else null,
-                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    modifier = Modifier.width(190.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = MaterialTheme.shapes.medium
                 )
             }
 
@@ -580,15 +774,10 @@ private fun TaskEditorSheet(
                 onClick = ::submitTask,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) { Text(if (task == null) "Add task" else "Save changes") }
-
-            if (task != null) {
-                TextButton(
-                    onClick = { onDelete(task) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Delete task") }
+                    .height(56.dp),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Text(stringResource(if (task == null) R.string.add_task else R.string.save_changes))
             }
         }
     }
@@ -607,15 +796,18 @@ private fun TaskEditorSheet(
                         }
                         showDatePicker = false
                     }
-                ) { Text("OK") }
+                ) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) }
+            }
         ) { DatePicker(state = datePickerState) }
     }
 }
 
+@Composable
 private fun recurrenceLabel(type: RecurrenceType): String = when (type) {
-    RecurrenceType.NONE -> "Does not repeat"
-    RecurrenceType.DAILY -> "Every day"
-    RecurrenceType.EVERY_X_DAYS -> "Every X days"
+    RecurrenceType.NONE -> stringResource(R.string.does_not_repeat)
+    RecurrenceType.DAILY -> stringResource(R.string.every_day)
+    RecurrenceType.EVERY_X_DAYS -> stringResource(R.string.every_x_days)
 }

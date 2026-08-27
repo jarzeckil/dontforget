@@ -47,6 +47,7 @@ class TaskRepository(private val database: DontForgetDatabase) {
             if (!task.completed) return@withTransaction
 
             taskDao.update(task.copy(completed = false, completedAt = null))
+            taskDao.deletePendingOccurrenceForSource(task.id)
         }
     }
 }

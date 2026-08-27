@@ -47,4 +47,7 @@ interface TaskDao {
 
     @Delete
     suspend fun delete(task: TaskEntity)
+
+    @Query("DELETE FROM tasks WHERE recurrenceSourceId = :sourceId AND completed = 0")
+    suspend fun deletePendingOccurrenceForSource(sourceId: Long)
 }

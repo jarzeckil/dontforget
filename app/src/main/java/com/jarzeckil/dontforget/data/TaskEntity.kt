@@ -19,7 +19,8 @@ data class TaskEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null,
     val recurrenceType: RecurrenceType = RecurrenceType.NONE,
-    val recurrenceIntervalDays: Int? = null
+    val recurrenceIntervalDays: Int? = null,
+    val recurrenceSourceId: Long? = null
 ) {
     fun nextOccurrence(): TaskEntity? {
         val interval = when (recurrenceType) {
@@ -33,7 +34,8 @@ data class TaskEntity(
             dateEpochDay = dateEpochDay + interval,
             completed = false,
             createdAt = System.currentTimeMillis(),
-            completedAt = null
+            completedAt = null,
+            recurrenceSourceId = id
         )
     }
 }

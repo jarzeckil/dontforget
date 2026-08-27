@@ -2,6 +2,7 @@ package com.jarzeckil.dontforget
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Rule
@@ -22,7 +23,7 @@ class TaskUiTest {
 
     @Test
     fun fabOpensAddTaskBottomSheet() {
-        composeRule.onNodeWithText("Add task", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithContentDescription("Add task").performClick()
 
         assertEquals(1, composeRule.onAllNodesWithText("New task").fetchSemanticsNodes().size)
         assertEquals(1, composeRule.onAllNodesWithText("Task title").fetchSemanticsNodes().size)

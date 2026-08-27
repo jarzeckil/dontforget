@@ -15,7 +15,7 @@ class DontForgetConverters {
     fun toRecurrenceType(value: String): RecurrenceType = RecurrenceType.valueOf(value)
 }
 
-@Database(entities = [TaskEntity::class], version = 1, exportSchema = false)
+@Database(entities = [TaskEntity::class], version = 2, exportSchema = false)
 @TypeConverters(DontForgetConverters::class)
 abstract class DontForgetDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
@@ -30,7 +30,13 @@ abstract class DontForgetDatabase : RoomDatabase() {
                     context.applicationContext,
                     DontForgetDatabase::class.java,
                     "dontforget.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
+
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceSourceId INTEGER")
+            }
+        }
     }
 }
