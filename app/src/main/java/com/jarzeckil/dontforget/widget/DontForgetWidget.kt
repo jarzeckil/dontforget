@@ -88,6 +88,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val rowVerticalPadding = if (compact) 4.dp else 7.dp
     val titleSize = if (compact) 18.sp else 20.sp
     val taskSize = if (compact) 14.sp else 15.sp
+    val openAppIntent = Intent(context, MainActivity::class.java)
     val addIntent = Intent(context, MainActivity::class.java).apply {
         action = ACTION_ADD_TASK
     }
@@ -98,7 +99,8 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 .fillMaxSize()
                 .background(GlanceTheme.colors.widgetBackground)
                 .cornerRadius(28.dp)
-                .padding(outerPadding),
+                .padding(outerPadding)
+                .clickable(actionStartActivity(openAppIntent)),
             horizontalAlignment = Alignment.Horizontal.Start
         ) {
             Row(
@@ -187,27 +189,29 @@ private fun WidgetTaskRow(
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(vertical = verticalPadding),
+            .padding(vertical = verticalPadding)
+            .clickable(
+                actionRunCallback<ToggleTaskAction>(
+                    parameters = actionParametersOf(TaskIdKey.to(task.id))
+                )
+            ),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Box(
             modifier = GlanceModifier
                 .size(30.dp)
-                .clickable(
-                    actionRunCallback<ToggleTaskAction>(
-                        parameters = actionParametersOf(TaskIdKey.to(task.id))
-                    )
-                ),
+                .background(GlanceTheme.colors.primary)
+                .cornerRadius(15.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "○",
-                style = TextStyle(
-                    color = GlanceTheme.colors.primary,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            )
+            Box(
+                modifier = GlanceModifier
+                    .size(20.dp)
+                    .background(GlanceTheme.colors.widgetBackground)
+                    .cornerRadius(10.dp)
+            ) {
+                Spacer(GlanceModifier.fillMaxSize())
+            }
         }
         Spacer(GlanceModifier.width(12.dp))
         Text(
