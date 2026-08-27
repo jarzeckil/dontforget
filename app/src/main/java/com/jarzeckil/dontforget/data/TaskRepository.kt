@@ -40,4 +40,13 @@ class TaskRepository(private val database: DontForgetDatabase) {
             task.nextOccurrence()?.let { nextTask -> taskDao.insert(nextTask) }
         }
     }
+
+    suspend fun uncompleteTask(id: Long) {
+        database.withTransaction {
+            val task = taskDao.getById(id) ?: return@withTransaction
+            if (!task.completed) return@withTransaction
+
+            taskDao.update(task.copy(completed = false, completedAt = null))
+        }
+    }
 }

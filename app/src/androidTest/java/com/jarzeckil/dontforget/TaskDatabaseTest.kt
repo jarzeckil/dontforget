@@ -57,6 +57,24 @@ class TaskDatabaseTest {
     }
 
     @Test
+    fun completionCanBeUndone() = runBlocking {
+        val repository = TaskRepository(database)
+        val taskId = repository.createTask(
+            title = "Read",
+            dateEpochDay = LocalDate.of(2026, 8, 27).toEpochDay(),
+            recurrenceType = RecurrenceType.NONE,
+            recurrenceIntervalDays = null
+        )
+
+        repository.completeTask(taskId, completedAt = 100L)
+        repository.uncompleteTask(taskId)
+
+        val task = database.taskDao().getById(taskId)
+        assertEquals(false, task?.completed)
+        assertEquals(null, task?.completedAt)
+    }
+
+    @Test
     fun dateQueryDoesNotReturnTasksFromOtherDays() = runBlocking {
         val repository = TaskRepository(database)
         val today = LocalDate.of(2026, 8, 27)

@@ -32,8 +32,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -53,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,18 +68,16 @@ private val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")
 
 private enum class AppScreen {
     TODAY,
-    COMPLETED,
     EDITOR
 }
 
 @Composable
 fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
     val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
-    val completedTasks by viewModel.completedTasks.collectAsStateWithLifecycle()
     val todayDate by viewModel.todayDate.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(if (openAddTask) AppScreen.EDITOR else AppScreen.TODAY) }
     var selectedTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selectedTask = (todayTasks + completedTasks).firstOrNull { it.id == selectedTaskId }
+    val selectedTask = todayTasks.firstOrNull { it.id == selectedTaskId }
 
     when (screen) {
         AppScreen.TODAY -> TodayScreen(
@@ -97,18 +92,8 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
                 screen = AppScreen.EDITOR
             },
             onCompleteTask = viewModel::completeTask,
+            onUncompleteTask = viewModel::uncompleteTask,
             onDeleteTask = viewModel::deleteTask,
-            onShowCompleted = { screen = AppScreen.COMPLETED }
-        )
-
-        AppScreen.COMPLETED -> CompletedScreen(
-            tasks = completedTasks,
-            onEditTask = { task ->
-                selectedTaskId = task.id
-                screen = AppScreen.EDITOR
-            },
-            onDeleteTask = viewModel::deleteTask,
-            onShowToday = { screen = AppScreen.TODAY }
         )
 
         AppScreen.EDITOR -> TaskEditorScreen(
@@ -140,13 +125,10 @@ private fun TodayScreen(
     onAddTask: () -> Unit,
     onEditTask: (TaskEntity) -> Unit,
     onCompleteTask: (Long) -> Unit,
+    onUncompleteTask: (Long) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
-    onShowCompleted: () -> Unit
 ) {
     TaskListScaffold(
-        selectedTab = 0,
-        onShowToday = {},
-        onShowCompleted = onShowCompleted,
         onAddTask = onAddTask
     ) { contentPadding ->
         Column(
@@ -177,7 +159,13 @@ private fun TodayScreen(
                     items(tasks, key = { it.id }) { task ->
                         TaskRow(
                             task = task,
-                            onToggle = { if (!task.completed) onCompleteTask(task.id) },
+                            onToggle = {
+                                if (task.completed) {
+                                    onUncompleteTask(task.id)
+                                } else {
+                                    onCompleteTask(task.id)
+                                }
+                            },
                             onEdit = { onEditTask(task) },
                             onDelete = { onDeleteTask(task) }
                         )
@@ -188,95 +176,21 @@ private fun TodayScreen(
     }
 }
 
-@Composable
-private fun CompletedScreen(
-    tasks: List<TaskEntity>,
-    onEditTask: (TaskEntity) -> Unit,
-    onDeleteTask: (TaskEntity) -> Unit,
-    onShowToday: () -> Unit
-) {
-    TaskListScaffold(
-        selectedTab = 1,
-        onShowToday = onShowToday,
-        onShowCompleted = {},
-        onAddTask = null
-    ) { contentPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-        ) {
-            ScreenHeader(
-                title = "Completed",
-                subtitle = "Your finished tasks"
-            )
-
-            if (tasks.isEmpty()) {
-                EmptyState(
-                    title = "Nothing completed yet",
-                    subtitle = "Finished tasks will stay here as history.",
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(tasks, key = { it.id }) { task ->
-                        TaskRow(
-                            task = task,
-                            onToggle = {},
-                            onEdit = { onEditTask(task) },
-                            onDelete = { onDeleteTask(task) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskListScaffold(
-    selectedTab: Int,
-    onShowToday: () -> Unit,
-    onShowCompleted: () -> Unit,
-    onAddTask: (() -> Unit)?,
+    onAddTask: () -> Unit,
     content: @Composable (PaddingValues) -> Unit
 ) {
     Scaffold(
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = onShowToday,
-                    icon = { TodayNavigationIcon() },
-                    label = { Text("Today") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = onShowCompleted,
-                    icon = { CompletedNavigationIcon() },
-                    label = { Text("Completed") }
-                )
-            }
-        },
         floatingActionButton = {
-            if (onAddTask != null) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddTask,
-                    icon = { PlusIcon() },
-                    text = { Text("Add task") },
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
+            ExtendedFloatingActionButton(
+                onClick = onAddTask,
+                icon = { PlusIcon() },
+                text = { Text("Add task") },
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         },
         content = content
     )
@@ -391,13 +305,12 @@ private fun TaskRow(
                     .background(controlColor)
                     .border(1.5.dp, outlineColor, CircleShape)
                     .clickable(
-                        enabled = !task.completed,
                         role = Role.Checkbox,
                         onClick = onToggle
                     )
                     .semantics {
                         contentDescription = if (task.completed) {
-                            "Completed task ${task.title}"
+                            "Uncomplete task ${task.title}"
                         } else {
                             "Complete task ${task.title}"
                         }
@@ -447,26 +360,6 @@ private fun TaskRow(
             }
         }
     }
-}
-
-@Composable
-private fun TodayNavigationIcon() {
-    val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Canvas(Modifier.size(24.dp)) {
-        drawCircle(
-            color = iconColor,
-            radius = 8.dp.toPx(),
-            style = Stroke(width = 2.dp.toPx())
-        )
-    }
-}
-
-@Composable
-private fun CompletedNavigationIcon() {
-    CheckIcon(
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(24.dp)
-    )
 }
 
 @Composable

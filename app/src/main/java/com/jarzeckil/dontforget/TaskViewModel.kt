@@ -75,6 +75,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun uncompleteTask(taskId: Long) {
+        viewModelScope.launch {
+            repository.uncompleteTask(taskId)
+            refreshDontForgetWidgets(getApplication())
+        }
+    }
+
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
             repository.deleteTask(task)
