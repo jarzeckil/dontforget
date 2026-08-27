@@ -3,11 +3,26 @@ package com.jarzeckil.dontforget.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.glance.LocalSize
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
+import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.color.DynamicThemeColorProviders
 import androidx.glance.layout.Alignment
@@ -21,23 +36,12 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.action.ActionParameters
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.items
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.clickable
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.jarzeckil.dontforget.ACTION_ADD_TASK
 import com.jarzeckil.dontforget.MainActivity
+import com.jarzeckil.dontforget.R
 import com.jarzeckil.dontforget.data.DontForgetDatabase
 import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
@@ -48,6 +52,14 @@ import kotlinx.coroutines.withContext
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
 
 class DontForgetWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+    override val previewSizeMode = SizeMode.Responsive(
+        setOf(
+            DpSize(110.dp, 110.dp),
+            DpSize(220.dp, 220.dp)
+        )
+    )
+
     override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
         val tasks = withContext(Dispatchers.IO) {
             DontForgetDatabase.getInstance(context)
@@ -58,6 +70,21 @@ class DontForgetWidget : GlanceAppWidget() {
 
         provideContent {
             WidgetContent(tasks = tasks, context = context)
+        }
+    }
+
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent {
+            WidgetContent(
+                tasks = listOf(
+                    TaskEntity(
+                        id = 1,
+                        title = context.getString(R.string.widget_preview_task),
+                        dateEpochDay = LocalDate.now().toEpochDay()
+                    )
+                ),
+                context = context
+            )
         }
     }
 }
@@ -82,12 +109,11 @@ class ToggleTaskAction : ActionCallback {
 
 @Composable
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
-    val widgetSize = LocalSize.current
-    val compact = widgetSize.height < 180.dp || widgetSize.width < 180.dp
+    val size = LocalSize.current
+    val compact = size.width < 180.dp || size.height < 180.dp
+    val visibleTasks = if (compact) tasks.take(2) else tasks
+    val remainingCount = tasks.size - visibleTasks.size
     val outerPadding = if (compact) 12.dp else 16.dp
-    val rowVerticalPadding = if (compact) 4.dp else 7.dp
-    val titleSize = if (compact) 18.sp else 20.sp
-    val taskSize = if (compact) 14.sp else 15.sp
     val openAppIntent = Intent(context, MainActivity::class.java)
     val addIntent = Intent(context, MainActivity::class.java).apply {
         action = ACTION_ADD_TASK
@@ -98,7 +124,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(GlanceTheme.colors.widgetBackground)
-                .cornerRadius(28.dp)
+                .cornerRadius(android.R.dimen.system_app_widget_background_radius)
                 .padding(outerPadding)
                 .clickable(actionStartActivity(openAppIntent)),
             horizontalAlignment = Alignment.Horizontal.Start
@@ -108,19 +134,19 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 Text(
-                    text = "Today",
+                    text = context.getString(R.string.today),
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = titleSize,
+                        fontSize = if (compact) 17.sp else 19.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 32.dp else 36.dp)
+                        .size(if (compact) 40.dp else 44.dp)
                         .background(GlanceTheme.colors.primaryContainer)
-                        .cornerRadius(if (compact) 16.dp else 18.dp)
+                        .cornerRadius(if (compact) 20.dp else 22.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -128,7 +154,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                         text = "+",
                         style = TextStyle(
                             color = GlanceTheme.colors.onPrimaryContainer,
-                            fontSize = if (compact) 22.sp else 24.sp,
+                            fontSize = if (compact) 23.sp else 25.sp,
                             fontWeight = FontWeight.Bold
                         )
                     )
@@ -136,30 +162,12 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
             }
             Spacer(GlanceModifier.height(if (compact) 4.dp else 8.dp))
 
-            if (tasks.isEmpty()) {
-                Column(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .fillMaxWidth()
-                        .padding(top = if (compact) 12.dp else 18.dp),
-                    horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-                ) {
-                    Text(
-                        text = "No tasks today",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = if (compact) 14.sp else 15.sp
-                        )
-                    )
-                    Spacer(GlanceModifier.height(4.dp))
-                    Text(
-                        text = "Tap + to add one",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onSurfaceVariant,
-                            fontSize = 12.sp
-                        )
-                    )
-                }
+            if (visibleTasks.isEmpty()) {
+                EmptyWidgetState(
+                    modifier = GlanceModifier.defaultWeight(),
+                    compact = compact,
+                    context = context
+                )
             } else {
                 LazyColumn(
                     modifier = GlanceModifier
@@ -167,12 +175,27 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                         .defaultWeight(),
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
-                    items(items = tasks, itemId = { it.id }) { task ->
+                    items(items = visibleTasks, itemId = { it.id }) { task ->
                         WidgetTaskRow(
                             task = task,
-                            taskSize = taskSize,
-                            verticalPadding = rowVerticalPadding
+                            compact = compact
                         )
+                    }
+                    if (remainingCount > 0) {
+                        item {
+                            Text(
+                                text = context.getString(R.string.widget_more, remainingCount),
+                                modifier = GlanceModifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                                    .clickable(actionStartActivity(openAppIntent)),
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -181,11 +204,35 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
 }
 
 @Composable
-private fun WidgetTaskRow(
-    task: TaskEntity,
-    taskSize: androidx.compose.ui.unit.TextUnit,
-    verticalPadding: androidx.compose.ui.unit.Dp
-) {
+private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context: Context) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth(),
+        horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Text(
+            text = context.getString(R.string.widget_all_clear),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurface,
+                fontSize = if (compact) 14.sp else 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        )
+        Spacer(GlanceModifier.height(4.dp))
+        Text(
+            text = context.getString(R.string.widget_add_hint),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 12.sp
+            )
+        )
+    }
+}
+
+@Composable
+private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
+    val verticalPadding: Dp = if (compact) 4.dp else 7.dp
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -199,29 +246,29 @@ private fun WidgetTaskRow(
     ) {
         Box(
             modifier = GlanceModifier
-                .size(30.dp)
+                .size(if (compact) 26.dp else 28.dp)
                 .background(GlanceTheme.colors.primary)
-                .cornerRadius(15.dp),
+                .cornerRadius(if (compact) 13.dp else 14.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = GlanceModifier
-                    .size(20.dp)
+                    .size(if (compact) 18.dp else 20.dp)
                     .background(GlanceTheme.colors.widgetBackground)
-                    .cornerRadius(10.dp)
+                    .cornerRadius(if (compact) 9.dp else 10.dp)
             ) {
                 Spacer(GlanceModifier.fillMaxSize())
             }
         }
-        Spacer(GlanceModifier.width(12.dp))
+        Spacer(GlanceModifier.width(if (compact) 10.dp else 12.dp))
         Text(
             text = task.title,
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurface,
-                fontSize = taskSize
+                fontSize = if (compact) 14.sp else 15.sp
             ),
-            maxLines = 2
+            maxLines = if (compact) 1 else 2
         )
     }
 }
