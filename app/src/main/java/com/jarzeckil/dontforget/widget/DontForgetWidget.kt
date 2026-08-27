@@ -51,7 +51,7 @@ class DontForgetWidget : GlanceAppWidget() {
             TaskRepository(DontForgetDatabase.getInstance(context))
                 .observeTasksForDate(LocalDate.now().toEpochDay())
                 .first()
-                .filterNot(TaskEntity::completed)
+                .let(::activeTasksForWidget)
         }
 
         provideContent {
@@ -135,7 +135,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                     )
                 }
             } else {
-                tasks.take(MAX_VISIBLE_TASKS).forEach { task ->
+                visibleTasksForWidget(tasks).forEach { task ->
                     CheckBox(
                         checked = false,
                         onCheckedChange = actionRunCallback<ToggleTaskAction>(
@@ -158,5 +158,3 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
         }
     }
 }
-
-private const val MAX_VISIBLE_TASKS = 3

@@ -2,6 +2,8 @@ package com.jarzeckil.dontforget
 
 import com.jarzeckil.dontforget.data.RecurrenceType
 import com.jarzeckil.dontforget.data.TaskEntity
+import com.jarzeckil.dontforget.widget.activeTasksForWidget
+import com.jarzeckil.dontforget.widget.visibleTasksForWidget
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,6 +38,18 @@ class TaskEntityTest {
         assertEquals(startDate.plusDays(3).toEpochDay(), next.dateEpochDay)
         assertEquals(RecurrenceType.EVERY_X_DAYS, next.recurrenceType)
         assertEquals(3, next.recurrenceIntervalDays)
+    }
+
+    @Test
+    fun widgetOnlyKeepsActiveTasksAndLimitsOverflow() {
+        val tasks = (1..4).map { index ->
+            task(RecurrenceType.NONE).copy(id = index.toLong(), completed = index == 2)
+        }
+
+        val active = activeTasksForWidget(tasks)
+
+        assertEquals(listOf(1L, 3L, 4L), active.map { it.id })
+        assertEquals(listOf(1L, 3L, 4L), visibleTasksForWidget(active).map { it.id })
     }
 
     private fun task(type: RecurrenceType, interval: Int? = null) = TaskEntity(
