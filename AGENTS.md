@@ -12,3 +12,19 @@ After implementation:
 - run build
 - run tests
 - fix compilation issues
+
+## Git workflow
+
+Commit changes to Git throughout the implementation.
+
+Requirements:
+- make small, logical commits after completing meaningful units of work,
+- use clear commit messages describing what was implemented or fixed,
+- do not wait until the entire application is finished before committing,
+- do not commit broken or obviously incomplete states unless necessary for recovery,
+- preserve existing repository history,
+- do not rewrite, squash, or force-push history unless explicitly instructed.
+
+Before finishing:
+- ensure all intended changes are committed,
+- verify the working tree is clean.
