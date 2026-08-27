@@ -21,6 +21,15 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
+        WHERE dateEpochDay = :dateEpochDay
+        ORDER BY completed ASC, createdAt ASC
+        """
+    )
+    suspend fun getTasksForDate(dateEpochDay: Long): List<TaskEntity>
+
+    @Query(
+        """
+        SELECT * FROM tasks
         WHERE completed = 1
         ORDER BY completedAt DESC, dateEpochDay DESC, createdAt DESC
         """

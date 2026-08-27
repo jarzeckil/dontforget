@@ -7,8 +7,7 @@ import com.jarzeckil.dontforget.data.DontForgetDatabase
 import com.jarzeckil.dontforget.data.RecurrenceType
 import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
-import com.jarzeckil.dontforget.widget.DontForgetWidget
-import androidx.glance.appwidget.updateAll
+import com.jarzeckil.dontforget.widget.refreshDontForgetWidgets
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,7 +63,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
-            DontForgetWidget().updateAll(getApplication())
+            refreshDontForgetWidgets(getApplication())
             onSaved()
         }
     }
@@ -72,14 +71,14 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     fun completeTask(taskId: Long) {
         viewModelScope.launch {
             repository.completeTask(taskId)
-            DontForgetWidget().updateAll(getApplication())
+            refreshDontForgetWidgets(getApplication())
         }
     }
 
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
             repository.deleteTask(task)
-            DontForgetWidget().updateAll(getApplication())
+            refreshDontForgetWidgets(getApplication())
         }
     }
 }

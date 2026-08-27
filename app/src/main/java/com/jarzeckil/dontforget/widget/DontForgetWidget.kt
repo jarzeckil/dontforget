@@ -27,7 +27,6 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.text.FontWeight
@@ -40,7 +39,6 @@ import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
@@ -48,9 +46,9 @@ val TaskIdKey = ActionParameters.Key<Long>("task_id")
 class DontForgetWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
         val tasks = withContext(Dispatchers.IO) {
-            TaskRepository(DontForgetDatabase.getInstance(context))
-                .observeTasksForDate(LocalDate.now().toEpochDay())
-                .first()
+            DontForgetDatabase.getInstance(context)
+                .taskDao()
+                .getTasksForDate(LocalDate.now().toEpochDay())
                 .let(::activeTasksForWidget)
         }
 
@@ -74,7 +72,9 @@ class ToggleTaskAction : ActionCallback {
         withContext(Dispatchers.IO) {
             TaskRepository(DontForgetDatabase.getInstance(context)).completeTask(taskId)
         }
-        DontForgetWidget().updateAll(context)
+        val widget = DontForgetWidget()
+        widget.update(context, glanceId)
+        refreshDontForgetWidgets(context)
     }
 }
 
