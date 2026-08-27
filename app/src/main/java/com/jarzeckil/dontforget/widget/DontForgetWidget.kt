@@ -72,9 +72,7 @@ class ToggleTaskAction : ActionCallback {
         withContext(Dispatchers.IO) {
             TaskRepository(DontForgetDatabase.getInstance(context)).completeTask(taskId)
         }
-        val widget = DontForgetWidget()
-        widget.update(context, glanceId)
-        refreshDontForgetWidgets(context)
+        refreshDontForgetWidgets(context, firstGlanceId = glanceId)
     }
 }
 
