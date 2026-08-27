@@ -3,6 +3,7 @@ package com.jarzeckil.dontforget
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -17,5 +18,13 @@ class TaskUiTest {
         assertEquals(1, todayNodes.size)
         val completedNodes = composeRule.onAllNodesWithText("Completed").fetchSemanticsNodes()
         assertEquals(0, completedNodes.size)
+    }
+
+    @Test
+    fun fabOpensAddTaskBottomSheet() {
+        composeRule.onNodeWithText("Add task", useUnmergedTree = true).performClick()
+
+        assertEquals(1, composeRule.onAllNodesWithText("New task").fetchSemanticsNodes().size)
+        assertEquals(1, composeRule.onAllNodesWithText("Task title").fetchSemanticsNodes().size)
     }
 }

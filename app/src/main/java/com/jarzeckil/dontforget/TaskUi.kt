@@ -1,6 +1,5 @@
 package com.jarzeckil.dontforget
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,16 +33,18 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +53,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,52 +76,47 @@ import java.time.format.DateTimeFormatter
 
 private val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")
 
-private enum class AppScreen {
-    TODAY,
-    EDITOR
-}
-
 @Composable
 fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
     val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
     val todayDate by viewModel.todayDate.collectAsStateWithLifecycle()
-    var screen by rememberSaveable { mutableStateOf(if (openAddTask) AppScreen.EDITOR else AppScreen.TODAY) }
+    var showTaskSheet by rememberSaveable { mutableStateOf(openAddTask) }
     var selectedTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedTask = todayTasks.firstOrNull { it.id == selectedTaskId }
 
-    when (screen) {
-        AppScreen.TODAY -> TodayScreen(
-            date = todayDate,
-            tasks = todayTasks,
-            onAddTask = {
-                selectedTaskId = null
-                screen = AppScreen.EDITOR
-            },
-            onEditTask = { task ->
-                selectedTaskId = task.id
-                screen = AppScreen.EDITOR
-            },
-            onCompleteTask = viewModel::completeTask,
-            onUncompleteTask = viewModel::uncompleteTask,
-            onDeleteTask = viewModel::deleteTask,
-        )
+    TodayScreen(
+        date = todayDate,
+        tasks = todayTasks,
+        onAddTask = {
+            selectedTaskId = null
+            showTaskSheet = true
+        },
+        onEditTask = { task ->
+            selectedTaskId = task.id
+            showTaskSheet = true
+        },
+        onCompleteTask = viewModel::completeTask,
+        onUncompleteTask = viewModel::uncompleteTask,
+        onDeleteTask = viewModel::deleteTask,
+    )
 
-        AppScreen.EDITOR -> TaskEditorScreen(
+    if (showTaskSheet) {
+        TaskEditorSheet(
             task = selectedTask,
             defaultDate = todayDate,
-            onBack = {
+            onDismiss = {
                 selectedTaskId = null
-                screen = AppScreen.TODAY
+                showTaskSheet = false
             },
             onDelete = { task ->
                 viewModel.deleteTask(task)
                 selectedTaskId = null
-                screen = AppScreen.TODAY
+                showTaskSheet = false
             },
             onSave = { task, title, date, recurrence, interval ->
                 viewModel.saveTask(task, title, date, recurrence, interval) {
                     selectedTaskId = null
-                    screen = AppScreen.TODAY
+                    showTaskSheet = false
                 }
             }
         )
@@ -416,14 +421,13 @@ private fun CheckIcon(color: Color, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskEditorScreen(
+private fun TaskEditorSheet(
     task: TaskEntity?,
     defaultDate: LocalDate,
-    onBack: () -> Unit,
+    onDismiss: () -> Unit,
     onDelete: (TaskEntity) -> Unit,
     onSave: (TaskEntity?, String, LocalDate, RecurrenceType, Int?) -> Unit
 ) {
-    BackHandler(onBack = onBack)
     var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }
     var date by remember(task?.id) {
         mutableStateOf(task?.let { LocalDate.ofEpochDay(it.dateEpochDay) } ?: defaultDate)
@@ -438,22 +442,53 @@ private fun TaskEditorScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var titleError by remember { mutableStateOf(false) }
     var intervalError by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (task == null) "Add task" else "Edit task") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+
+    fun submitTask() {
+        val cleanTitle = title.trim()
+        val interval = intervalText.toIntOrNull()
+        titleError = cleanTitle.isEmpty()
+        intervalError = recurrence == RecurrenceType.EVERY_X_DAYS && (interval == null || interval < 1)
+        if (!titleError && !intervalError) {
+            onSave(
+                task,
+                cleanTitle,
+                date,
+                recurrence,
+                if (recurrence == RecurrenceType.EVERY_X_DAYS) interval else null
             )
         }
-    ) { contentPadding ->
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.imePadding()
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Text(
+                text = if (task == null) "New task" else "Edit task",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
             OutlinedTextField(
                 value = title,
                 onValueChange = {
@@ -465,13 +500,30 @@ private fun TaskEditorScreen(
                 singleLine = true,
                 isError = titleError,
                 supportingText = if (titleError) ({ Text("Enter a title") }) else null,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { submitTask() }),
+                shape = RoundedCornerShape(18.dp)
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Date", style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(onClick = { showDatePicker = true }) {
-                    Text(date.format(dateFormatter))
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        text = date.format(dateFormatter),
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                    )
                 }
             }
 
@@ -487,7 +539,8 @@ private fun TaskEditorScreen(
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(recurrenceExpanded) },
                     modifier = Modifier
                         .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
-                        .fillMaxWidth()
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp)
                 )
                 ExposedDropdownMenu(
                     expanded = recurrenceExpanded,
@@ -517,28 +570,18 @@ private fun TaskEditorScreen(
                     singleLine = true,
                     isError = intervalError,
                     supportingText = if (intervalError) ({ Text("Enter a number greater than zero") }) else null,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(18.dp)
                 )
             }
 
-            Spacer(Modifier.weight(1f))
             Button(
-                onClick = {
-                    val cleanTitle = title.trim()
-                    val interval = intervalText.toIntOrNull()
-                    titleError = cleanTitle.isEmpty()
-                    intervalError = recurrence == RecurrenceType.EVERY_X_DAYS && (interval == null || interval < 1)
-                    if (!titleError && !intervalError) {
-                        onSave(
-                            task,
-                            cleanTitle,
-                            date,
-                            recurrence,
-                            if (recurrence == RecurrenceType.EVERY_X_DAYS) interval else null
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
+                onClick = ::submitTask,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(18.dp)
             ) { Text(if (task == null) "Add task" else "Save changes") }
 
             if (task != null) {
