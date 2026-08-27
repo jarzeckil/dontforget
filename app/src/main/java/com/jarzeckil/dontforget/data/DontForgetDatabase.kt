@@ -34,8 +34,8 @@ abstract class DontForgetDatabase : RoomDatabase() {
             }
 
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
-            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
-                database.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceSourceId INTEGER")
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceSourceId INTEGER")
             }
         }
     }
