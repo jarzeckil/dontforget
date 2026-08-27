@@ -2,9 +2,11 @@ package com.jarzeckil.dontforget
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
 
 class TaskUiTest {
     @get:Rule
@@ -12,7 +14,8 @@ class TaskUiTest {
 
     @Test
     fun todayScreenShowsTheDailySurface() {
-        composeRule.onNodeWithText("Today").assertIsDisplayed()
+        val todayNodes = composeRule.onAllNodesWithText("Today").fetchSemanticsNodes()
+        assertEquals(2, todayNodes.size)
         composeRule.onNodeWithText("Completed").assertIsDisplayed()
     }
 }
