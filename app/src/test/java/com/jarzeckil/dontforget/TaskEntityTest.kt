@@ -3,9 +3,13 @@ package com.jarzeckil.dontforget
 import com.jarzeckil.dontforget.data.RecurrenceType
 import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.widget.activeTasksForWidget
+import com.jarzeckil.dontforget.widget.tasksForWidget
+import com.jarzeckil.dontforget.widget.WidgetTransientCompletion
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskEntityTest {
@@ -48,6 +52,32 @@ class TaskEntityTest {
         val active = activeTasksForWidget(tasks)
 
         assertEquals(listOf(1L, 3L, 4L), active.map { it.id })
+    }
+
+    @Test
+    fun widgetKeepsTransientCompletionInCreationOrder() {
+        val active = listOf(
+            task(RecurrenceType.NONE).copy(id = 1, createdAt = 1),
+            task(RecurrenceType.NONE).copy(id = 3, createdAt = 3)
+        )
+        val completed = task(RecurrenceType.NONE).copy(
+            id = 2,
+            createdAt = 2,
+            completed = true
+        )
+
+        assertEquals(
+            listOf(1L, 2L, 3L),
+            tasksForWidget(active, listOf(completed)).map { it.id }
+        )
+    }
+
+    @Test
+    fun widgetIgnoresRepeatedCompletionWhileFeedbackIsVisible() {
+        val task = task(RecurrenceType.NONE).copy(id = 99)
+
+        assertTrue(WidgetTransientCompletion.show(task))
+        assertFalse(WidgetTransientCompletion.show(task))
     }
 
     private fun task(type: RecurrenceType, interval: Int? = null) = TaskEntity(

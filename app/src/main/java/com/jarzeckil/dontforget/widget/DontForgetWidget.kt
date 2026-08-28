@@ -49,6 +49,7 @@ import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -70,11 +71,26 @@ class DontForgetWidget : GlanceAppWidget() {
         val initialTasks = withContext(Dispatchers.IO) {
             taskDao.getTasksForDate(dateEpochDay).let(::activeTasksForWidget)
         }
-        val tasksFlow = taskDao.observeTasksForDate(dateEpochDay)
-            .map(::activeTasksForWidget)
+        val tasksFlow = combine(
+            taskDao.observeTasksForDate(dateEpochDay).map(::activeTasksForWidget),
+            WidgetTransientCompletion.tasks
+        ) { activeTasks, transientCompletedTasks ->
+            tasksForWidget(
+                activeTasks = activeTasks,
+                transientCompletedTasks = transientCompletedTasks.filter {
+                    it.dateEpochDay == dateEpochDay
+                }
+            )
+        }
+        val initialWidgetTasks = tasksForWidget(
+            activeTasks = initialTasks,
+            transientCompletedTasks = WidgetTransientCompletion.tasks.value.filter {
+                it.dateEpochDay == dateEpochDay
+            }
+        )
 
         provideContent {
-            val tasks by tasksFlow.collectAsState(initial = initialTasks)
+            val tasks by tasksFlow.collectAsState(initial = initialWidgetTasks)
             WidgetContent(tasks = tasks, context = context)
         }
     }
@@ -106,6 +122,13 @@ class ToggleTaskAction : ActionCallback {
         parameters: ActionParameters
     ) {
         val taskId: Long = parameters[TaskIdKey] ?: return
+        val task = withContext(Dispatchers.IO) {
+            DontForgetDatabase.getInstance(context).taskDao().getById(taskId)
+        } ?: return
+        if (task.completed || !WidgetTransientCompletion.show(task)) return
+        WidgetTransientCompletion.scheduleRemoval(taskId) {
+            refreshDontForgetWidgets(context, firstGlanceId = glanceId)
+        }
         withContext(Dispatchers.IO) {
             TaskRepository(DontForgetDatabase.getInstance(context)).completeTask(taskId)
         }
@@ -239,31 +262,55 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
 @Composable
 private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
     val verticalPadding: Dp = if (compact) 4.dp else 7.dp
-    Row(
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .padding(vertical = verticalPadding)
-            .clickable(
-                actionRunCallback<ToggleTaskAction>(
-                    parameters = actionParametersOf(TaskIdKey.to(task.id))
+    val rowModifier = GlanceModifier
+        .fillMaxWidth()
+        .padding(vertical = verticalPadding)
+        .let { modifier ->
+            if (task.completed) {
+                modifier
+            } else {
+                modifier.clickable(
+                    actionRunCallback<ToggleTaskAction>(
+                        parameters = actionParametersOf(TaskIdKey.to(task.id))
+                    )
                 )
-            ),
+            }
+        }
+    Row(
+        modifier = rowModifier,
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Box(
             modifier = GlanceModifier
                 .size(if (compact) 26.dp else 28.dp)
-                .background(GlanceTheme.colors.primary)
+                .background(
+                    if (task.completed) {
+                        GlanceTheme.colors.primaryContainer
+                    } else {
+                        GlanceTheme.colors.primary
+                    }
+                )
                 .cornerRadius(if (compact) 13.dp else 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = GlanceModifier
-                    .size(if (compact) 18.dp else 20.dp)
-                    .background(GlanceTheme.colors.widgetBackground)
-                    .cornerRadius(if (compact) 9.dp else 10.dp)
-            ) {
-                Spacer(GlanceModifier.fillMaxSize())
+            if (task.completed) {
+                Text(
+                    text = "✓",
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onPrimaryContainer,
+                        fontSize = if (compact) 17.sp else 19.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            } else {
+                Box(
+                    modifier = GlanceModifier
+                        .size(if (compact) 18.dp else 20.dp)
+                        .background(GlanceTheme.colors.widgetBackground)
+                        .cornerRadius(if (compact) 9.dp else 10.dp)
+                ) {
+                    Spacer(GlanceModifier.fillMaxSize())
+                }
             }
         }
         Spacer(GlanceModifier.width(if (compact) 10.dp else 12.dp))
@@ -271,8 +318,17 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
             text = task.title,
             modifier = GlanceModifier.defaultWeight(),
             style = TextStyle(
-                color = GlanceTheme.colors.onSurface,
-                fontSize = if (compact) 14.sp else 15.sp
+                color = if (task.completed) {
+                    GlanceTheme.colors.onSurfaceVariant
+                } else {
+                    GlanceTheme.colors.onSurface
+                },
+                fontSize = if (compact) 14.sp else 15.sp,
+                textDecoration = if (task.completed) {
+                    androidx.glance.text.TextDecoration.LineThrough
+                } else {
+                    androidx.glance.text.TextDecoration.None
+                }
             ),
             maxLines = if (compact) 1 else 2
         )
