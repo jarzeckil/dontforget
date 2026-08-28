@@ -3,6 +3,8 @@ package com.jarzeckil.dontforget.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
@@ -61,14 +64,17 @@ class DontForgetWidget : GlanceAppWidget() {
     )
 
     override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
-        val tasks = withContext(Dispatchers.IO) {
-            DontForgetDatabase.getInstance(context)
-                .taskDao()
-                .getTasksForDate(LocalDate.now().toEpochDay())
-                .let(::activeTasksForWidget)
+        val database = DontForgetDatabase.getInstance(context)
+        val taskDao = database.taskDao()
+        val dateEpochDay = LocalDate.now().toEpochDay()
+        val initialTasks = withContext(Dispatchers.IO) {
+            taskDao.getTasksForDate(dateEpochDay).let(::activeTasksForWidget)
         }
+        val tasksFlow = taskDao.observeTasksForDate(dateEpochDay)
+            .map(::activeTasksForWidget)
 
         provideContent {
+            val tasks by tasksFlow.collectAsState(initial = initialTasks)
             WidgetContent(tasks = tasks, context = context)
         }
     }
