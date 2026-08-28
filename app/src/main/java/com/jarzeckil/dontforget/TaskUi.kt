@@ -2,6 +2,7 @@ package com.jarzeckil.dontforget
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.MutableTransitionState
@@ -11,6 +12,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -70,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.focus.FocusRequester
@@ -145,23 +149,46 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
         showTaskSheet = true
     }
 
-    when (destination) {
-        AppDestination.TODAY -> TodayScreen(
-            date = todayDate,
-            tasks = todayTasks,
-            onAddTask = ::addTask,
-            onEditTask = ::editTask,
-            onCompleteTask = viewModel::completeTask,
-            onUncompleteTask = viewModel::uncompleteTask,
-            onOpenHistory = { destination = AppDestination.HISTORY }
-        )
+    val motionScheme = MaterialTheme.motionScheme
+    AnimatedContent(
+        targetState = destination,
+        transitionSpec = {
+            if (targetState == AppDestination.HISTORY) {
+                (slideInHorizontally(
+                    animationSpec = motionScheme.defaultSpatialSpec()
+                ) { it / 5 } + fadeIn(motionScheme.defaultEffectsSpec())) togetherWith
+                    (slideOutHorizontally(
+                        animationSpec = motionScheme.defaultSpatialSpec()
+                    ) { -it / 5 } + fadeOut(motionScheme.defaultEffectsSpec()))
+            } else {
+                (slideInHorizontally(
+                    animationSpec = motionScheme.defaultSpatialSpec()
+                ) { -it / 5 } + fadeIn(motionScheme.defaultEffectsSpec())) togetherWith
+                    (slideOutHorizontally(
+                        animationSpec = motionScheme.defaultSpatialSpec()
+                    ) { it / 5 } + fadeOut(motionScheme.defaultEffectsSpec()))
+            }
+        },
+        label = "screen navigation"
+    ) { screen ->
+        when (screen) {
+            AppDestination.TODAY -> TodayScreen(
+                date = todayDate,
+                tasks = todayTasks,
+                onAddTask = ::addTask,
+                onEditTask = ::editTask,
+                onCompleteTask = viewModel::completeTask,
+                onUncompleteTask = viewModel::uncompleteTask,
+                onOpenHistory = { destination = AppDestination.HISTORY }
+            )
 
-        AppDestination.HISTORY -> HistoryScreen(
-            tasks = completedTasks,
-            onBack = { destination = AppDestination.TODAY },
-            onEditTask = ::editTask,
-            onUncompleteTask = viewModel::uncompleteTask
-        )
+            AppDestination.HISTORY -> HistoryScreen(
+                tasks = completedTasks,
+                onBack = { destination = AppDestination.TODAY },
+                onEditTask = ::editTask,
+                onUncompleteTask = viewModel::uncompleteTask
+            )
+        }
     }
 
     if (showTaskSheet) {
@@ -334,10 +361,11 @@ private fun HistoryScreen(
                     .fillMaxSize()
                     .padding(contentPadding),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                groupedTasks.forEach { (date, dateTasks) ->
+                groupedTasks.entries.forEachIndexed { groupIndex, (date, dateTasks) ->
                     item(key = "history-date-$date") {
+                        if (groupIndex > 0) Spacer(Modifier.height(12.dp))
                         Text(
                             text = date.format(mediumDateFormatter),
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -345,11 +373,21 @@ private fun HistoryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    item(key = "history-group-$date") {
-                        TaskGroup(
-                            tasks = dateTasks,
+                    itemsIndexed(
+                        items = dateTasks,
+                        key = { _, task -> "history-${date}-${task.id}" }
+                    ) { index, task ->
+                        TaskGroupRow(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
+                            ),
+                            task = task,
+                            index = index,
+                            count = dateTasks.size,
                             onEditTask = onEditTask,
-                            onToggleTask = { task -> onUncompleteTask(task.id) }
+                            onToggleTask = { onUncompleteTask(task.id) }
                         )
                     }
                 }
@@ -436,35 +474,6 @@ private fun TaskListScaffold(
 }
 
 @Composable
-private fun TaskGroup(
-    tasks: List<TaskEntity>,
-    onEditTask: (TaskEntity) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-            tasks.forEachIndexed { index, task ->
-                TaskRow(
-                    task = task,
-                    onToggle = { onToggleTask(task) },
-                    onEdit = { onEditTask(task) }
-                )
-                if (index < tasks.lastIndex) {
-                    androidx.compose.material3.HorizontalDivider(
-                        modifier = Modifier.padding(start = 72.dp, end = 20.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TaskGroupRow(
     modifier: Modifier,
     task: TaskEntity,
@@ -543,6 +552,11 @@ private fun CompletedSectionHeader(
     expanded: Boolean,
     onClick: () -> Unit
 ) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "completed section chevron"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -563,7 +577,9 @@ private fun CompletedSectionHeader(
                 if (expanded) R.string.collapse_completed_tasks else R.string.expand_completed_tasks
             ),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier
+                .size(24.dp)
+                .rotate(chevronRotation)
         )
     }
 }
@@ -887,7 +903,13 @@ private fun TaskEditorSheet(
                 }
             }
 
-            AnimatedVisibility(visible = recurrence == RecurrenceType.EVERY_X_DAYS) {
+            AnimatedVisibility(
+                visible = recurrence == RecurrenceType.EVERY_X_DAYS,
+                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    expandVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
+            ) {
                 androidx.compose.material3.TextField(
                     value = intervalText,
                     onValueChange = {
