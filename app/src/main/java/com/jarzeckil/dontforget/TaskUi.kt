@@ -4,6 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,8 +60,11 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +98,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 private val fullDateFormatter: DateTimeFormatter
     get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
@@ -95,6 +109,15 @@ private val mediumDateFormatter: DateTimeFormatter
     get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
 
 private enum class AppDestination { TODAY, HISTORY }
+
+private enum class CompletionPhase { CONFIRMED, EXITING }
+
+private const val COMPLETION_CONFIRMATION_MILLIS = 240L
+
+private data class CompletingTask(
+    val task: TaskEntity,
+    val phase: CompletionPhase = CompletionPhase.CONFIRMED
+)
 
 @Composable
 fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
@@ -174,10 +197,27 @@ private fun TodayScreen(
     onUncompleteTask: (Long) -> Unit,
     onOpenHistory: () -> Unit,
 ) {
-    val activeTasks = tasks.filterNot(TaskEntity::completed)
-    val completedToday = tasks.filter(TaskEntity::completed)
+    val completingTasks = remember { mutableStateMapOf<Long, CompletingTask>() }
+    val completionScope = rememberCoroutineScope()
+    val activeTasks = buildList {
+        addAll(tasks.filterNot(TaskEntity::completed))
+        addAll(completingTasks.values.map { it.task })
+    }.distinctBy(TaskEntity::id).sortedWith(compareBy<TaskEntity> { it.createdAt }.thenBy { it.id })
+    val completedToday = tasks.filter { it.completed && it.id !in completingTasks }
     var completedExpanded by remember(activeTasks.isEmpty()) {
         mutableStateOf(activeTasks.isEmpty())
+    }
+
+    fun completeTask(task: TaskEntity) {
+        if (completingTasks.containsKey(task.id)) return
+        completingTasks[task.id] = CompletingTask(task.copy(completed = true))
+        onCompleteTask(task.id)
+        completionScope.launch {
+            delay(COMPLETION_CONFIRMATION_MILLIS)
+            completingTasks[task.id]?.let { pending ->
+                completingTasks[task.id] = pending.copy(phase = CompletionPhase.EXITING)
+            }
+        }
     }
 
     TaskListScaffold(
@@ -217,7 +257,9 @@ private fun TodayScreen(
                             index = index,
                             count = activeTasks.size,
                             onEditTask = onEditTask,
-                            onToggleTask = { onCompleteTask(task.id) }
+                            onToggleTask = { completeTask(task) },
+                            completionPhase = completingTasks[task.id]?.phase,
+                            onExitFinished = { completingTasks.remove(task.id) }
                         )
                     }
                 }
@@ -429,26 +471,55 @@ private fun TaskGroupRow(
     index: Int,
     count: Int,
     onEditTask: (TaskEntity) -> Unit,
-    onToggleTask: () -> Unit
+    onToggleTask: () -> Unit,
+    completionPhase: CompletionPhase? = null,
+    onExitFinished: () -> Unit = {}
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(modifier),
-        shape = taskGroupShape(index, count),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+    val visibleState = remember(task.id) { MutableTransitionState(true) }
+    visibleState.targetState = completionPhase != CompletionPhase.EXITING
+
+    if (completionPhase == CompletionPhase.EXITING) {
+        LaunchedEffect(task.id) {
+            snapshotFlow { visibleState.isIdle && !visibleState.currentState }
+                .filter { it }
+                .first()
+            onExitFinished()
+        }
+    }
+
+    AnimatedVisibility(
+        visibleState = visibleState,
+        modifier = modifier.fillMaxWidth(),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+            scaleIn(
+                initialScale = 0.98f,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()
+            ) +
+            expandVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+            scaleOut(
+                targetScale = 0.96f,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()
+            ) +
+            shrinkVertically(animationSpec = MaterialTheme.motionScheme.fastSpatialSpec())
     ) {
-        Column {
-            TaskRow(
-                task = task,
-                onToggle = onToggleTask,
-                onEdit = { onEditTask(task) }
-            )
-            if (index < count - 1) {
-                androidx.compose.material3.HorizontalDivider(
-                    modifier = Modifier.padding(start = 72.dp, end = 20.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = taskGroupShape(index, count),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column {
+                TaskRow(
+                    task = task,
+                    onToggle = onToggleTask,
+                    onEdit = { onEditTask(task) }
                 )
+                if (index < count - 1) {
+                    androidx.compose.material3.HorizontalDivider(
+                        modifier = Modifier.padding(start = 72.dp, end = 20.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                }
             }
         }
     }
@@ -553,6 +624,7 @@ private fun TaskRow(
         } else {
             Color.Transparent
         },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "task completion background"
     )
     val outlineColor by animateColorAsState(
@@ -561,10 +633,12 @@ private fun TaskRow(
         } else {
             MaterialTheme.colorScheme.outline
         },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "task completion outline"
     )
     val checkScale by animateFloatAsState(
         targetValue = if (task.completed) 1f else 0.65f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "task completion check scale"
     )
 
