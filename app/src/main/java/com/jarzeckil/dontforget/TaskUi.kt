@@ -256,22 +256,39 @@ private fun TodayScreen(
         onAddTask = onAddTask,
         historyAction = onOpenHistory
     ) { contentPadding ->
-        if (tasks.isEmpty()) {
-            EmptyState(
-                title = stringResource(R.string.all_clear_today),
-                subtitle = stringResource(R.string.add_task_supporting),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
+        val motionScheme = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = tasks.isEmpty(),
+            transitionSpec = {
+                (fadeIn(motionScheme.defaultEffectsSpec()) +
+                    scaleIn(
+                        initialScale = 0.98f,
+                        animationSpec = motionScheme.defaultSpatialSpec()
+                    )) togetherWith
+                    (fadeOut(motionScheme.defaultEffectsSpec()) +
+                        scaleOut(
+                            targetScale = 0.98f,
+                            animationSpec = motionScheme.defaultSpatialSpec()
+                        ))
+            },
+            label = "today empty state"
+        ) { isEmpty ->
+            if (isEmpty) {
+                EmptyState(
+                    title = stringResource(R.string.all_clear_today),
+                    subtitle = stringResource(R.string.add_task_supporting),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
                 if (activeTasks.isNotEmpty()) {
                     itemsIndexed(
                         items = activeTasks,
@@ -323,6 +340,7 @@ private fun TodayScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -341,31 +359,48 @@ private fun HistoryScreen(
         showFab = false,
         backAction = onBack
     ) { contentPadding ->
-        if (tasks.isEmpty()) {
-            EmptyState(
-                title = stringResource(R.string.no_completed_tasks),
-                subtitle = stringResource(R.string.completed_tasks_supporting),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding)
-            )
-        } else {
-            val groupedTasks = remember(tasks) {
-                tasks.groupBy { task ->
-                    task.completedAt?.let { timestamp ->
-                        Instant.ofEpochMilli(timestamp)
-                            .atZone(ZoneId.systemDefault())
-                            .toLocalDate()
-                    } ?: LocalDate.ofEpochDay(task.dateEpochDay)
+        val motionScheme = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = tasks.isEmpty(),
+            transitionSpec = {
+                (fadeIn(motionScheme.defaultEffectsSpec()) +
+                    scaleIn(
+                        initialScale = 0.98f,
+                        animationSpec = motionScheme.defaultSpatialSpec()
+                    )) togetherWith
+                    (fadeOut(motionScheme.defaultEffectsSpec()) +
+                        scaleOut(
+                            targetScale = 0.98f,
+                            animationSpec = motionScheme.defaultSpatialSpec()
+                        ))
+            },
+            label = "history empty state"
+        ) { isEmpty ->
+            if (isEmpty) {
+                EmptyState(
+                    title = stringResource(R.string.no_completed_tasks),
+                    subtitle = stringResource(R.string.completed_tasks_supporting),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                )
+            } else {
+                val groupedTasks = remember(tasks) {
+                    tasks.groupBy { task ->
+                        task.completedAt?.let { timestamp ->
+                            Instant.ofEpochMilli(timestamp)
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDate()
+                        } ?: LocalDate.ofEpochDay(task.dateEpochDay)
+                    }
                 }
-            }
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
                 groupedTasks.entries.forEachIndexed { groupIndex, (date, dateTasks) ->
                     item(key = "history-date-$date") {
                         if (groupIndex > 0) Spacer(Modifier.height(12.dp))
@@ -393,6 +428,7 @@ private fun HistoryScreen(
                             onToggleTask = { onUncompleteTask(task.id) }
                         )
                     }
+                }
                 }
             }
         }
