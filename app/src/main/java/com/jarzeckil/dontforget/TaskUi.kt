@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
@@ -48,6 +50,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -61,6 +64,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberBottomSheetState
@@ -379,7 +383,8 @@ private fun HistoryScreen(
         title = stringResource(R.string.completed),
         onAddTask = {},
         showFab = false,
-        backAction = onBack
+        backAction = onBack,
+        compactTopBar = true
     ) { contentPadding ->
         val motionScheme = MaterialTheme.motionScheme
         AnimatedContent(
@@ -466,6 +471,7 @@ private fun TaskListScaffold(
     showFab: Boolean = true,
     historyAction: (() -> Unit)? = null,
     backAction: (() -> Unit)? = null,
+    compactTopBar: Boolean = false,
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -475,60 +481,77 @@ private fun TaskListScaffold(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        style = if (isHero) {
-                            MaterialTheme.typography.displaySmall
-                        } else {
-                            MaterialTheme.typography.headlineMedium
+            if (compactTopBar) {
+                TopAppBar(
+                    title = { Text(text = title, style = MaterialTheme.typography.headlineSmall) },
+                    navigationIcon = {
+                        if (backAction != null) {
+                            IconButton(onClick = backAction) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_back),
+                                    contentDescription = stringResource(R.string.back)
+                                )
+                            }
                         }
-                    )
-                },
-                subtitle = subtitle?.let { value ->
-                    {
-                        Text(
-                            text = value,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                navigationIcon = {
-                    if (backAction != null) {
-                        IconButton(onClick = backAction) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_arrow_back),
-                                contentDescription = stringResource(R.string.back)
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (historyAction != null) {
-                        FilledTonalIconButton(
-                            onClick = historyAction,
-                            shape = MaterialTheme.shapes.medium
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_history),
-                                contentDescription = stringResource(R.string.open_completed_tasks)
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (isHero) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
                     },
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                ),
-                scrollBehavior = scrollBehavior
-            )
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                )
+            } else {
+                LargeFlexibleTopAppBar(
+                    title = {
+                        Text(
+                            text = title,
+                            style = if (isHero) {
+                                MaterialTheme.typography.displaySmall
+                            } else {
+                                MaterialTheme.typography.headlineMedium
+                            }
+                        )
+                    },
+                    subtitle = subtitle?.let { value ->
+                        {
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        if (backAction != null) {
+                            IconButton(onClick = backAction) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_arrow_back),
+                                    contentDescription = stringResource(R.string.back)
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (historyAction != null) {
+                            FilledTonalIconButton(
+                                onClick = historyAction,
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_history),
+                                    contentDescription = stringResource(R.string.open_completed_tasks)
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isHero) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    scrollBehavior = scrollBehavior
+                )
+            }
         },
         floatingActionButton = {
             if (showFab) {
@@ -885,6 +908,7 @@ private fun TaskEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
@@ -937,6 +961,7 @@ private fun TaskEditorSheet(
                 supportingText = if (titleError) ({ Text(stringResource(R.string.enter_title)) }) else null,
                 isError = titleError,
                 singleLine = true,
+                textStyle = MaterialTheme.typography.titleLarge,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -953,38 +978,41 @@ private fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilterChip(
-                    selected = false,
+                FilledTonalButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.weight(1f),
-                    label = {
-                        Text(
-                            text = date.format(mediumDateFormatter),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_calendar),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = date.format(mediumDateFormatter),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    FilledTonalButton(
+                        onClick = { recurrenceExpanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large
+                    ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_calendar),
+                            painter = painterResource(R.drawable.ic_repeat),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = recurrenceLabel(recurrence),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                )
-                Box {
-                    FilterChip(
-                        selected = recurrence != RecurrenceType.NONE,
-                        onClick = { recurrenceExpanded = true },
-                        label = { Text(recurrenceLabel(recurrence)) },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_repeat),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
                     DropdownMenu(
                         expanded = recurrenceExpanded,
                         onDismissRequest = { recurrenceExpanded = false }
@@ -996,7 +1024,15 @@ private fun TaskEditorSheet(
                                     recurrence = option
                                     recurrenceExpanded = false
                                     intervalError = false
-                                }
+                                },
+                                trailingIcon = if (recurrence == option) {
+                                    {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_check),
+                                            contentDescription = null
+                                        )
+                                    }
+                                } else null
                             )
                         }
                     }
@@ -1022,7 +1058,7 @@ private fun TaskEditorSheet(
                     }) else null,
                     isError = intervalError,
                     singleLine = true,
-                    modifier = Modifier.width(190.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.medium
                 )
@@ -1032,8 +1068,12 @@ private fun TaskEditorSheet(
                 onClick = ::submitTask,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = MaterialTheme.shapes.large
+                    .height(60.dp),
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Text(stringResource(if (task == null) R.string.add_task else R.string.save_changes))
             }
