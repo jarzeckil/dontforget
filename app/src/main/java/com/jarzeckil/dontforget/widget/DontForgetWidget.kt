@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.ColorFilter
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -171,19 +174,17 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 40.dp else 44.dp)
+                        .size(if (compact) 44.dp else 52.dp)
                         .background(GlanceTheme.colors.primaryContainer)
-                        .cornerRadius(if (compact) 20.dp else 22.dp)
+                        .cornerRadius(if (compact) 16.dp else 20.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "+",
-                        style = TextStyle(
-                            color = GlanceTheme.colors.onPrimaryContainer,
-                            fontSize = if (compact) 23.sp else 25.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_add),
+                        contentDescription = context.getString(R.string.add_task),
+                        modifier = GlanceModifier.size(if (compact) 24.dp else 28.dp),
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                     )
                 }
             }
@@ -222,6 +223,21 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
+        Box(
+            modifier = GlanceModifier
+                .size(if (compact) 44.dp else 56.dp)
+                .background(GlanceTheme.colors.tertiaryContainer)
+                .cornerRadius(if (compact) 16.dp else 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_check),
+                contentDescription = null,
+                modifier = GlanceModifier.size(if (compact) 24.dp else 30.dp),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer)
+            )
+        }
+        Spacer(GlanceModifier.height(if (compact) 8.dp else 12.dp))
         Text(
             text = context.getString(R.string.widget_all_clear),
             style = TextStyle(
@@ -243,7 +259,7 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
 
 @Composable
 private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
-    val verticalPadding: Dp = if (compact) 4.dp else 7.dp
+    val verticalPadding: Dp = if (compact) 10.dp else 11.dp
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .padding(vertical = verticalPadding)
@@ -276,13 +292,11 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
             contentAlignment = Alignment.Center
         ) {
             if (task.completed) {
-                Text(
-                    text = "✓",
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onPrimaryContainer,
-                        fontSize = if (compact) 17.sp else 19.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Image(
+                    provider = ImageProvider(R.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(if (compact) 17.dp else 19.dp),
+                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                 )
             } else {
                 Box(
