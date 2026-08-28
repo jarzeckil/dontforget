@@ -71,6 +71,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -106,6 +107,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 
 private val fullDateFormatter: DateTimeFormatter
     get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
@@ -240,7 +242,8 @@ private fun TodayScreen(
         completingTasks[task.id] = CompletingTask(task.copy(completed = true))
         onCompleteTask(task.id)
         completionScope.launch {
-            delay(COMPLETION_CONFIRMATION_MILLIS)
+            val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            delay((COMPLETION_CONFIRMATION_MILLIS * durationScale).toLong())
             completingTasks[task.id]?.let { pending ->
                 completingTasks[task.id] = pending.copy(phase = CompletionPhase.EXITING)
             }
