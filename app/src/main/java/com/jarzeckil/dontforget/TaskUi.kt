@@ -4,10 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -203,36 +200,53 @@ private fun TodayScreen(
                     .fillMaxSize()
                     .padding(contentPadding),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 if (activeTasks.isNotEmpty()) {
-                    item(key = "active-tasks") {
-                        TaskGroup(
-                            tasks = activeTasks,
+                    itemsIndexed(
+                        items = activeTasks,
+                        key = { _, task -> "active-${task.id}" }
+                    ) { index, task ->
+                        TaskGroupRow(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
+                            ),
+                            task = task,
+                            index = index,
+                            count = activeTasks.size,
                             onEditTask = onEditTask,
-                            onToggleTask = { task -> onCompleteTask(task.id) }
+                            onToggleTask = { onCompleteTask(task.id) }
                         )
                     }
                 }
 
                 if (completedToday.isNotEmpty()) {
                     item(key = "completed-header") {
+                        Spacer(Modifier.height(12.dp))
                         CompletedSectionHeader(
                             count = completedToday.size,
                             expanded = completedExpanded,
                             onClick = { completedExpanded = !completedExpanded }
                         )
                     }
-                    item(key = "completed-today") {
-                        AnimatedVisibility(
-                            visible = completedExpanded,
-                            enter = fadeIn() + scaleIn(initialScale = 0.98f),
-                            exit = fadeOut() + scaleOut(targetScale = 0.98f)
-                        ) {
-                            TaskGroup(
-                                tasks = completedToday,
+                    if (completedExpanded) {
+                        itemsIndexed(
+                            items = completedToday,
+                            key = { _, task -> "completed-${task.id}" }
+                        ) { index, task ->
+                            TaskGroupRow(
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                    fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
+                                ),
+                                task = task,
+                                index = index,
+                                count = completedToday.size,
                                 onEditTask = onEditTask,
-                                onToggleTask = { task -> onUncompleteTask(task.id) }
+                                onToggleTask = { onUncompleteTask(task.id) }
                             )
                         }
                     }
@@ -406,6 +420,50 @@ private fun TaskGroup(
             }
         }
     }
+}
+
+@Composable
+private fun TaskGroupRow(
+    modifier: Modifier,
+    task: TaskEntity,
+    index: Int,
+    count: Int,
+    onEditTask: (TaskEntity) -> Unit,
+    onToggleTask: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(modifier),
+        shape = taskGroupShape(index, count),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column {
+            TaskRow(
+                task = task,
+                onToggle = onToggleTask,
+                onEdit = { onEditTask(task) }
+            )
+            if (index < count - 1) {
+                androidx.compose.material3.HorizontalDivider(
+                    modifier = Modifier.padding(start = 72.dp, end = 20.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                )
+            }
+        }
+    }
+}
+
+private fun taskGroupShape(index: Int, count: Int): RoundedCornerShape {
+    val radius = 28.dp
+    val top = if (index == 0) radius else 0.dp
+    val bottom = if (index == count - 1) radius else 0.dp
+    return RoundedCornerShape(
+        topStart = top,
+        topEnd = top,
+        bottomEnd = bottom,
+        bottomStart = bottom
+    )
 }
 
 @Composable
