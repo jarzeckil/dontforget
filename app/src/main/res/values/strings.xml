@@ -16,6 +16,8 @@
     <string name="complete_task">Complete task %1$s</string>
     <string name="completed_state">Completed</string>
     <string name="not_completed_state">Not completed</string>
+    <string name="task_completed">Task completed</string>
+    <string name="undo">Undo</string>
     <string name="new_task">New task</string>
     <string name="edit_task">Edit task</string>
     <string name="task_actions">Task actions</string>

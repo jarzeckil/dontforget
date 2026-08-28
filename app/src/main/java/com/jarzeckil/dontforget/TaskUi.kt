@@ -53,6 +53,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -82,6 +85,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -94,6 +98,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jarzeckil.dontforget.data.RecurrenceType
 import com.jarzeckil.dontforget.data.TaskEntity
@@ -229,6 +234,10 @@ private fun TodayScreen(
 ) {
     val completingTasks = remember { mutableStateMapOf<Long, CompletingTask>() }
     val completionScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val hapticFeedback = LocalHapticFeedback.current
+    val completedMessage = stringResource(R.string.task_completed)
+    val undoLabel = stringResource(R.string.undo)
     val activeTasks = buildList {
         addAll(tasks.filterNot(TaskEntity::completed))
         addAll(completingTasks.values.map { it.task })
@@ -242,11 +251,22 @@ private fun TodayScreen(
         if (completingTasks.containsKey(task.id)) return
         completingTasks[task.id] = CompletingTask(task.copy(completed = true))
         onCompleteTask(task.id)
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
         completionScope.launch {
             val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
             delay((COMPLETION_CONFIRMATION_MILLIS * durationScale).toLong())
             completingTasks[task.id]?.let { pending ->
                 completingTasks[task.id] = pending.copy(phase = CompletionPhase.EXITING)
+            }
+        }
+        completionScope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = completedMessage,
+                actionLabel = undoLabel
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                completingTasks.remove(task.id)
+                onUncompleteTask(task.id)
             }
         }
     }
@@ -255,7 +275,8 @@ private fun TodayScreen(
         title = stringResource(R.string.today),
         subtitle = date.format(fullDateFormatter),
         onAddTask = onAddTask,
-        historyAction = onOpenHistory
+        historyAction = onOpenHistory,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { contentPadding ->
         val motionScheme = MaterialTheme.motionScheme
         AnimatedContent(
@@ -445,6 +466,7 @@ private fun TaskListScaffold(
     showFab: Boolean = true,
     historyAction: (() -> Unit)? = null,
     backAction: (() -> Unit)? = null,
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit
 ) {
     val addTaskDescription = stringResource(R.string.add_task)
@@ -527,6 +549,7 @@ private fun TaskListScaffold(
                 }
             }
         },
+        snackbarHost = snackbarHost,
         content = content
     )
 }
