@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.DontForget" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/splash_background_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:postSplashScreenTheme">@style/Theme.DontForget</item>
+    </style>
+</resources>

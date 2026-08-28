@@ -2,6 +2,7 @@ package com.jarzeckil.dontforget
 
 import android.os.Build
 import android.os.Bundle
+import android.content.Intent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.collection.intSetOf
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.mutableStateOf
 import com.jarzeckil.dontforget.ui.theme.DontForgetTheme
 import com.jarzeckil.dontforget.widget.DontForgetWidgetReceiver
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -19,17 +21,30 @@ const val ACTION_ADD_TASK = "com.jarzeckil.dontforget.action.ADD_TASK"
 
 class MainActivity : ComponentActivity() {
     private val viewModel: TaskViewModel by viewModels()
+    private val openAddTaskRequest = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val openAddTask = intent?.action == ACTION_ADD_TASK
+        openAddTaskRequest.value = intent?.action == ACTION_ADD_TASK
         setContent {
             DontForgetTheme {
-                DontForgetApp(viewModel = viewModel, openAddTask = openAddTask)
+                DontForgetApp(
+                    viewModel = viewModel,
+                    openAddTask = openAddTaskRequest.value,
+                    onOpenAddTaskConsumed = { openAddTaskRequest.value = false }
+                )
             }
         }
         publishWidgetPreview()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent?.action == ACTION_ADD_TASK) {
+            openAddTaskRequest.value = true
+        }
     }
 
     override fun onResume() {

@@ -144,9 +144,12 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val size = LocalSize.current
     val compact = size.width < 180.dp || size.height < 180.dp
     val outerPadding = if (compact) 12.dp else 16.dp
-    val openAppIntent = Intent(context, MainActivity::class.java)
+    val openAppIntent = Intent(context, MainActivity::class.java).apply {
+        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
     val addIntent = Intent(context, MainActivity::class.java).apply {
         action = ACTION_ADD_TASK
+        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 
     GlanceTheme(colors = DynamicThemeColorProviders) {

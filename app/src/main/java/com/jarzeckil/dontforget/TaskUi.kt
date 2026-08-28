@@ -136,15 +136,27 @@ private data class CompletingTask(
 )
 
 @Composable
-fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false) {
+fun DontForgetApp(
+    viewModel: TaskViewModel,
+    openAddTask: Boolean = false,
+    onOpenAddTaskConsumed: () -> Unit = {}
+) {
     val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
     val completedTasks by viewModel.completedTasks.collectAsStateWithLifecycle()
     val todayDate by viewModel.todayDate.collectAsStateWithLifecycle()
     var destination by rememberSaveable { mutableStateOf(AppDestination.TODAY) }
-    var showTaskSheet by rememberSaveable { mutableStateOf(openAddTask) }
+    var showTaskSheet by rememberSaveable { mutableStateOf(false) }
     var selectedTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     val selectedTask = remember(selectedTaskId, todayTasks, completedTasks) {
         (todayTasks + completedTasks).firstOrNull { it.id == selectedTaskId }
+    }
+
+    LaunchedEffect(openAddTask) {
+        if (openAddTask) {
+            selectedTaskId = null
+            showTaskSheet = true
+            onOpenAddTaskConsumed()
+        }
     }
 
     BackHandler(enabled = destination == AppDestination.HISTORY) {
