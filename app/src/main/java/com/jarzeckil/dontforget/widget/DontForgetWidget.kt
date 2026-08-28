@@ -140,8 +140,6 @@ class ToggleTaskAction : ActionCallback {
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val size = LocalSize.current
     val compact = size.width < 180.dp || size.height < 180.dp
-    val visibleTasks = if (compact) tasks.take(2) else tasks
-    val remainingCount = tasks.size - visibleTasks.size
     val outerPadding = if (compact) 12.dp else 16.dp
     val openAppIntent = Intent(context, MainActivity::class.java)
     val addIntent = Intent(context, MainActivity::class.java).apply {
@@ -191,7 +189,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
             }
             Spacer(GlanceModifier.height(if (compact) 4.dp else 8.dp))
 
-            if (visibleTasks.isEmpty()) {
+            if (tasks.isEmpty()) {
                 EmptyWidgetState(
                     modifier = GlanceModifier.defaultWeight(),
                     compact = compact,
@@ -204,27 +202,11 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                         .defaultWeight(),
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
-                    items(items = visibleTasks, itemId = { it.id }) { task ->
+                    items(items = tasks, itemId = { it.id }) { task ->
                         WidgetTaskRow(
                             task = task,
                             compact = compact
                         )
-                    }
-                    if (remainingCount > 0) {
-                        item {
-                            Text(
-                                text = context.getString(R.string.widget_more, remainingCount),
-                                modifier = GlanceModifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp)
-                                    .clickable(actionStartActivity(openAppIntent)),
-                                style = TextStyle(
-                                    color = GlanceTheme.colors.primary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
                     }
                 }
             }
