@@ -47,9 +47,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -448,22 +449,29 @@ private fun TaskListScaffold(
 ) {
     val addTaskDescription = stringResource(R.string.add_task)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val isHero = subtitle != null
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
-                    Column {
-                        Text(text = title, style = MaterialTheme.typography.headlineLarge)
-                        if (subtitle != null) {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                    Text(
+                        text = title,
+                        style = if (isHero) {
+                            MaterialTheme.typography.displaySmall
+                        } else {
+                            MaterialTheme.typography.headlineMedium
                         }
+                    )
+                },
+                subtitle = subtitle?.let { value ->
+                    {
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 },
                 navigationIcon = {
@@ -478,7 +486,10 @@ private fun TaskListScaffold(
                 },
                 actions = {
                     if (historyAction != null) {
-                        IconButton(onClick = historyAction) {
+                        FilledTonalIconButton(
+                            onClick = historyAction,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_history),
                                 contentDescription = stringResource(R.string.open_completed_tasks)
@@ -486,6 +497,14 @@ private fun TaskListScaffold(
                         }
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = if (isHero) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                ),
                 scrollBehavior = scrollBehavior
             )
         },
@@ -494,11 +513,11 @@ private fun TaskListScaffold(
                 FloatingActionButton(
                     onClick = onAddTask,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(68.dp)
                         .semantics { contentDescription = addTaskDescription },
-                    shape = RoundedCornerShape(22.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    shape = MaterialTheme.shapes.large,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
@@ -554,7 +573,15 @@ private fun TaskGroupRow(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = taskGroupShape(index, count),
-            color = MaterialTheme.colorScheme.surfaceContainerLow
+            color = animateColorAsState(
+                targetValue = if (task.completed && completionPhase == null) {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                label = "task surface color"
+            ).value
         ) {
             Column {
                 TaskRow(
@@ -574,9 +601,10 @@ private fun TaskGroupRow(
 }
 
 private fun taskGroupShape(index: Int, count: Int): RoundedCornerShape {
-    val radius = 28.dp
-    val top = if (index == 0) radius else 0.dp
-    val bottom = if (index == count - 1) radius else 0.dp
+    val outer = 28.dp
+    val inner = 8.dp
+    val top = if (index == 0) outer else inner
+    val bottom = if (index == count - 1) outer else inner
     return RoundedCornerShape(
         topStart = top,
         topEnd = top,
@@ -599,9 +627,11 @@ private fun CompletedSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -632,18 +662,26 @@ private fun EmptyState(title: String, subtitle: String, modifier: Modifier = Mod
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                .size(88.dp)
+                .background(
+                    MaterialTheme.colorScheme.tertiaryContainer,
+                    RoundedCornerShape(
+                        topStart = 38.dp,
+                        topEnd = 26.dp,
+                        bottomEnd = 42.dp,
+                        bottomStart = 30.dp
+                    )
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_check),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(24.dp)
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(38.dp)
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
