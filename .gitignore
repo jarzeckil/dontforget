@@ -24,3 +24,4 @@ keystore.properties
 *.sha256
 /Microsoft/
 /dontforget_adaptive_icon_assets/
+/_dev/
