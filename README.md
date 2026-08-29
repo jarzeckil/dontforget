@@ -4,9 +4,15 @@ DontForget is a small, private Android todo app built around a Material You dail
 
 ## Screenshots
 
-| App | Widget |
-| --- | --- |
-| ![DontForget app](assets/screenshots/current-app.png) | ![DontForget widget](assets/screenshots/current-widget.png) |
+<p align="center">
+  <strong>App</strong><br>
+  <img src="assets/screenshots/current-app.png" width="320" alt="DontForget app screenshot">
+</p>
+
+<p align="center">
+  <strong>Widget</strong><br>
+  <img src="assets/screenshots/current-widget.png" width="320" alt="DontForget widget screenshot">
+</p>
 
 ## Features
 
