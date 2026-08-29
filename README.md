@@ -45,7 +45,7 @@ Download the APK attached to a [GitHub Release](https://github.com/jarzeckil/don
 
 ## Privacy
 
-DontForget is offline-first. Task data is stored in a local Room database. The application requests no `INTERNET` permission and includes no backend, analytics, advertising, tracking, or external service SDKs. See [`docs/privacy.md`](docs/privacy.md) for the complete privacy statement.
+DontForget is offline-first. Task data is stored in a local Room database. The application requests no `INTERNET` permission and includes no backend, analytics, advertising, tracking, or external service SDKs. Jetpack Glance brings a small set of AndroidX widget/WorkManager components transitively; DontForget does not schedule network work or transmit task data. See [`docs/privacy.md`](docs/privacy.md) for the complete privacy statement.
 
 ## Scope
 
