@@ -28,3 +28,8 @@ Requirements:
 Before finishing:
 - ensure all intended changes are committed,
 - verify the working tree is clean.
+
+## Agentic workflow
+
+Do not commit to a large research or codebase exploration yourself - it will bloat your context.
+Instead, use a dedicated subagent with GPT-5.6 Luna, to preserve your context and limit token cost.
