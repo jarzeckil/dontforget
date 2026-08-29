@@ -5,15 +5,15 @@
     android:viewportHeight="108">
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M56.58,28.69 A27,27 0,1,0 56.58,79.31"
+        android:pathData="M56.27,31.73 A23.76,23.76 0,1,0 56.27,76.27"
         android:strokeColor="#FFF6F3EC"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="10" />
     <path
         android:fillColor="#FFF6F3EC"
-        android:pathData="M78.5,36.4 A4.6,4.6 0,1,0 78.5,45.6 A4.6,4.6 0,1,0 78.5,36.4 Z" />
+        android:pathData="M75.56,37.84 A4.6,4.6 0,1,0 75.56,47.04 A4.6,4.6 0,1,0 75.56,37.84 Z" />
     <path
         android:fillColor="#FFF6F3EC"
-        android:pathData="M77,54.4 H81.2 A2.2,2.2 0,0 1 83.4,56.6 V59.8 A2.2,2.2 0,0 1 81.2,62 H77 A2.2,2.2 0,0 1 74.8,59.8 V56.6 A2.2,2.2 0 0 1 77,54.4 Z" />
+        android:pathData="M74,53.9 H78.2 A2.2,2.2 0,0 1 80.4,56.1 V59.3 A2.2,2.2 0,0 1 78.2,61.5 H74 A2.2,2.2 0,0 1 71.8,59.3 V56.1 A2.2,2.2 0,0 1 74,53.9 Z" />
 </vector>
