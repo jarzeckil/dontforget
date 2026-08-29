@@ -39,7 +39,7 @@
                 android:gravity="center"
                 android:text="+"
                 android:textColor="#07313A"
-                android:textSize="26sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
         </FrameLayout>
     </LinearLayout>

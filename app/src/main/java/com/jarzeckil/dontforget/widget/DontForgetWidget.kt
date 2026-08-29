@@ -229,7 +229,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                         Image(
                             provider = ImageProvider(R.drawable.ic_add),
                             contentDescription = context.getString(R.string.add_task),
-                            modifier = GlanceModifier.size(if (compact) 18.dp else 24.dp),
+                            modifier = GlanceModifier.size(if (compact) 16.dp else 20.dp),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                         )
                     }
