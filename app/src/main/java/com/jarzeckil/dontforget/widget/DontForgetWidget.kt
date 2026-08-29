@@ -208,28 +208,29 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 48.dp else 68.dp)
+                        // Keep the touch target generous while making the visual button smaller.
+                        .size(if (compact) 48.dp else 64.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.widget_plus_halo),
                         contentDescription = null,
-                        modifier = GlanceModifier.fillMaxSize(),
+                        modifier = GlanceModifier.size(if (compact) 42.dp else 58.dp),
                         contentScale = ContentScale.FillBounds,
                         colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
                     )
                     Box(
                         modifier = GlanceModifier
-                            .size(if (compact) 32.dp else 48.dp)
+                            .size(if (compact) 28.dp else 42.dp)
                             .background(GlanceTheme.colors.primaryContainer)
-                            .cornerRadius(if (compact) 16.dp else 24.dp),
+                            .cornerRadius(if (compact) 14.dp else 21.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
                             provider = ImageProvider(R.drawable.ic_add),
                             contentDescription = context.getString(R.string.add_task),
-                            modifier = GlanceModifier.size(if (compact) 16.dp else 20.dp),
+                            modifier = GlanceModifier.size(if (compact) 14.dp else 18.dp),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                         )
                     }
