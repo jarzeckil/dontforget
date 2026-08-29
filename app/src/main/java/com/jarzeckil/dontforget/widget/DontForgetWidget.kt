@@ -67,6 +67,9 @@ internal fun isCompactWidget(size: DpSize): Boolean =
 internal fun widgetDividerWidth(widgetWidth: Dp): Dp =
     (widgetWidth.value * WIDGET_DIVIDER_FRACTION).dp
 
+internal fun squareWidgetSize(size: DpSize): Dp =
+    minOf(size.width, size.height)
+
 class DontForgetWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(
@@ -169,7 +172,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val compact = isCompactWidget(size)
     // A launcher may allocate a non-square rectangle during resize. Keep the
     // rendered card square and center it inside that allocation.
-    val squareSize = minOf(size.width, size.height)
+    val squareSize = squareWidgetSize(size)
     val dividerWidth = widgetDividerWidth(squareSize)
     val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
