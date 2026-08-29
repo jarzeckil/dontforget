@@ -165,7 +165,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 contentDescription = null,
                 modifier = GlanceModifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.tertiary)
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
             )
             Column(
                 modifier = GlanceModifier
