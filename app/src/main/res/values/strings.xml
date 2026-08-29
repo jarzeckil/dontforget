@@ -49,4 +49,5 @@
     <string name="widget_preview_more">+1 more</string>
     <string name="widget_description">Today’s tasks</string>
     <string name="widget_square_label">Today (square)</string>
+    <string name="widget_resizable_label">Today (resizable)</string>
 </resources>
