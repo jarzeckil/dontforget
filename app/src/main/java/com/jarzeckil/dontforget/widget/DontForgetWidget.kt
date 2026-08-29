@@ -137,6 +137,11 @@ class DontForgetWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DontForgetWidget()
 }
 
+/** Fixed 2x2 provider shown separately in the widget picker. */
+class DontForgetSquareWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = DontForgetWidget()
+}
+
 class ToggleTaskAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
