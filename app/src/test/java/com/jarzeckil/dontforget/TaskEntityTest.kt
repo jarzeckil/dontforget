@@ -98,6 +98,12 @@ class TaskEntityTest {
     }
 
     @Test
+    fun squareWidgetKeepsCompactProportionsAtSmallSquareSize() {
+        assertTrue(isCompactWidget(DpSize(220.dp, 220.dp), forceSquare = true))
+        assertFalse(isCompactWidget(DpSize(330.dp, 330.dp), forceSquare = true))
+    }
+
+    @Test
     fun widgetSurfaceUsesShorterSideWhenResized() {
         assertEquals(140.dp, squareWidgetSize(DpSize(220.dp, 140.dp)))
         assertEquals(220.dp, squareWidgetSize(DpSize(220.dp, 220.dp)))

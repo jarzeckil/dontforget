@@ -60,9 +60,17 @@ import kotlinx.coroutines.withContext
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
 
 private const val WIDGET_DIVIDER_FRACTION = 0.72f
+private val RESPONSIVE_COMPACT_BREAKPOINT = 180.dp
+private val SQUARE_COMPACT_BREAKPOINT = 260.dp
 
-internal fun isCompactWidget(size: DpSize): Boolean =
-    size.width < 180.dp || size.height < 180.dp
+internal fun isCompactWidget(size: DpSize, forceSquare: Boolean = false): Boolean {
+    val breakpoint = if (forceSquare) {
+        SQUARE_COMPACT_BREAKPOINT
+    } else {
+        RESPONSIVE_COMPACT_BREAKPOINT
+    }
+    return size.width < breakpoint || size.height < breakpoint
+}
 
 internal fun widgetDividerWidth(widgetWidth: Dp): Dp =
     (widgetWidth.value * WIDGET_DIVIDER_FRACTION).dp
@@ -184,7 +192,7 @@ class ToggleTaskAction : ActionCallback {
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare: Boolean) {
     val size = LocalSize.current
     val layoutSize = widgetLayoutSize(size, forceSquare)
-    val compact = isCompactWidget(layoutSize)
+    val compact = isCompactWidget(layoutSize, forceSquare)
     val dividerWidth = widgetDividerWidth(layoutSize.width)
     val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
