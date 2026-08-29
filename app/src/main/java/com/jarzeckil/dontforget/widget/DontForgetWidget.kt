@@ -171,27 +171,34 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = if (compact) 17.sp else 19.sp,
+                        fontSize = if (compact) 24.sp else 28.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 44.dp else 52.dp)
-                        .background(GlanceTheme.colors.primaryContainer)
-                        .cornerRadius(if (compact) 16.dp else 20.dp)
+                        .size(if (compact) 48.dp else 56.dp)
+                        .background(GlanceTheme.colors.primary)
+                        .cornerRadius(if (compact) 24.dp else 28.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_add),
                         contentDescription = context.getString(R.string.add_task),
-                        modifier = GlanceModifier.size(if (compact) 24.dp else 28.dp),
-                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
+                        modifier = GlanceModifier.size(if (compact) 26.dp else 30.dp),
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)
                     )
                 }
             }
-            Spacer(GlanceModifier.height(if (compact) 4.dp else 8.dp))
+            Row(
+                modifier = GlanceModifier.padding(top = if (compact) 2.dp else 6.dp, bottom = if (compact) 4.dp else 8.dp),
+                verticalAlignment = Alignment.Vertical.CenterVertically
+            ) {
+                Box(GlanceModifier.size(if (compact) 28.dp else 40.dp, if (compact) 4.dp else 6.dp).background(GlanceTheme.colors.tertiary).cornerRadius(8.dp)) {}
+                Spacer(GlanceModifier.width(6.dp))
+                Box(GlanceModifier.size(if (compact) 6.dp else 8.dp).background(GlanceTheme.colors.primary).cornerRadius(8.dp)) {}
+            }
 
             if (tasks.isEmpty()) {
                 EmptyWidgetState(
@@ -262,7 +269,7 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
 
 @Composable
 private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
-    val verticalPadding: Dp = if (compact) 10.dp else 11.dp
+    val verticalPadding: Dp = if (compact) 7.dp else 10.dp
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .padding(vertical = verticalPadding)
@@ -283,7 +290,7 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
     ) {
         Box(
             modifier = GlanceModifier
-                .size(if (compact) 26.dp else 28.dp)
+                .size(if (compact) 30.dp else 34.dp)
                 .background(
                     if (task.completed) {
                         GlanceTheme.colors.primaryContainer
@@ -291,7 +298,7 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
                         GlanceTheme.colors.primary
                     }
                 )
-                .cornerRadius(if (compact) 13.dp else 14.dp),
+                    .cornerRadius(if (compact) 15.dp else 17.dp),
             contentAlignment = Alignment.Center
         ) {
             if (task.completed) {
@@ -304,9 +311,9 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
             } else {
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 18.dp else 20.dp)
+                    .size(if (compact) 20.dp else 24.dp)
                         .background(GlanceTheme.colors.widgetBackground)
-                        .cornerRadius(if (compact) 9.dp else 10.dp)
+                        .cornerRadius(if (compact) 10.dp else 12.dp)
                 ) {
                     Spacer(GlanceModifier.fillMaxSize())
                 }
@@ -322,7 +329,8 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
                 } else {
                     GlanceTheme.colors.onSurface
                 },
-                fontSize = if (compact) 14.sp else 15.sp,
+                fontSize = if (compact) 16.sp else 18.sp,
+                fontWeight = FontWeight.Bold,
                 textDecoration = if (task.completed) {
                     androidx.glance.text.TextDecoration.LineThrough
                 } else {
