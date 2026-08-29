@@ -56,6 +56,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private enum class AppDestination { TODAY, PLAN, COMPLETED }
 private val fullDateFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
@@ -127,20 +128,37 @@ private fun AppDestination.label() = when (this) { AppDestination.TODAY -> R.str
 
 @Composable
 private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit) {
-    val active = tasks.filterNot(TaskEntity::completed)
+    val pending = remember { mutableStateMapOf<Long, TaskEntity>() }
+    val scope = rememberCoroutineScope()
+    val active = (tasks.filterNot(TaskEntity::completed) + pending.values).distinctBy { it.id }
+    fun complete(id: Long) {
+        val task = active.firstOrNull { it.id == id } ?: return
+        pending[id] = task.copy(completed = true)
+        onComplete(id)
+        scope.launch { delay(240); pending.remove(id) }
+    }
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.today), date.format(fullDateFormatter))
         if (active.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, active.size, active.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
-        TaskListOrEmpty(active, stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), onEdit, onComplete, onUncomplete, Modifier.weight(1f))
+        TaskListOrEmpty(active, stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), onEdit, ::complete, onUncomplete, Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun PlanScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit) {
-    val groups = remember(tasks, date) { tasks.filterNot(TaskEntity::completed).groupBy { LocalDate.ofEpochDay(it.dateEpochDay) }.toSortedMap() }
+    val pending = remember { mutableStateMapOf<Long, TaskEntity>() }
+    val scope = rememberCoroutineScope()
+    val displayTasks = (tasks.filterNot(TaskEntity::completed) + pending.values).distinctBy { it.id }
+    fun complete(id: Long) {
+        val task = displayTasks.firstOrNull { it.id == id } ?: return
+        pending[id] = task.copy(completed = true)
+        onComplete(id)
+        scope.launch { delay(240); pending.remove(id) }
+    }
+    val groups = remember(displayTasks, date) { displayTasks.groupBy { LocalDate.ofEpochDay(it.dateEpochDay) }.toSortedMap() }
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.plan), stringResource(R.string.plan_supporting))
-        if (groups.isEmpty()) EmptyState(stringResource(R.string.no_planned_tasks), stringResource(R.string.plan_empty_supporting), Modifier.weight(1f).fillMaxWidth()) else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { groups.forEach { (groupDate, groupTasks) -> item(key = "plan-$groupDate") { DateGroup(relativeDateLabel(groupDate, date), groupTasks, onEdit, onComplete, onUncomplete, if (groupDate == date) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary) } } }
+        if (groups.isEmpty()) EmptyState(stringResource(R.string.no_planned_tasks), stringResource(R.string.plan_empty_supporting), Modifier.weight(1f).fillMaxWidth()) else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { groups.forEach { (groupDate, groupTasks) -> item(key = "plan-$groupDate") { DateGroup(relativeDateLabel(groupDate, date), groupTasks, onEdit, ::complete, onUncomplete, if (groupDate == date) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary) } } }
     }
 }
 
@@ -167,7 +185,8 @@ private fun TaskCard(task: TaskEntity, onEdit: (TaskEntity) -> Unit, onComplete:
     val completionState = stringResource(if (task.completed) R.string.completed_state else R.string.not_completed_state)
     Surface(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onEdit(task) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).semantics { role = Role.Checkbox; contentDescription = completionDescription; stateDescription = completionState }.clickable { if (task.completed) onUncomplete(task.id) else onComplete(task.id) }, contentAlignment = Alignment.Center) { Box(Modifier.size(28.dp).background(if (task.completed) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(if (task.completed) 0.dp else 2.dp, MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) { if (task.completed) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary) } }
-        Spacer(Modifier.width(8.dp)); Text(task.title, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleMedium, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None, maxLines = 2, overflow = TextOverflow.Ellipsis); Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.task_actions), Modifier.size(24.dp).clickable { onEdit(task) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp)); Text(task.title, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleMedium, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(48.dp).clickable { onEdit(task) }, contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.task_actions), Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     } }
 }
 @Composable private fun EmptyState(title: String, subtitle: String, modifier: Modifier) { Column(modifier.padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(topStart = 32.dp, topEnd = 20.dp, bottomEnd = 32.dp, bottomStart = 20.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer) }; Spacer(Modifier.height(16.dp)); Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Spacer(Modifier.height(4.dp)); Text(subtitle, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
