@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
@@ -60,17 +61,9 @@ import kotlinx.coroutines.withContext
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
 
 private const val WIDGET_DIVIDER_FRACTION = 0.72f
-private val RESPONSIVE_COMPACT_BREAKPOINT = 180.dp
-private val SQUARE_COMPACT_BREAKPOINT = 260.dp
 
-internal fun isCompactWidget(size: DpSize, forceSquare: Boolean = false): Boolean {
-    val breakpoint = if (forceSquare) {
-        SQUARE_COMPACT_BREAKPOINT
-    } else {
-        RESPONSIVE_COMPACT_BREAKPOINT
-    }
-    return size.width < breakpoint || size.height < breakpoint
-}
+internal fun isCompactWidget(size: DpSize): Boolean =
+    size.width < 180.dp || size.height < 180.dp
 
 internal fun widgetDividerWidth(widgetWidth: Dp): Dp =
     (widgetWidth.value * WIDGET_DIVIDER_FRACTION).dp
@@ -85,6 +78,8 @@ internal fun widgetLayoutSize(size: DpSize, forceSquare: Boolean): DpSize =
     } else {
         size
     }
+
+internal fun usesTargetSquareProportions(side: Dp): Boolean = side >= 180.dp
 
 abstract class BaseDontForgetWidget(
     private val forceSquare: Boolean
@@ -188,13 +183,116 @@ class ToggleTaskAction : ActionCallback {
     }
 }
 
+private data class WidgetMetrics(
+    val outerPadding: Dp,
+    val titleFontSize: TextUnit,
+    val addTouchSize: Dp,
+    val addHaloSize: Dp,
+    val addContainerSize: Dp,
+    val addIconSize: Dp,
+    val accentTopPadding: Dp,
+    val accentBottomPadding: Dp,
+    val accentDashWidth: Dp,
+    val accentDashHeight: Dp,
+    val accentGap: Dp,
+    val accentDotSize: Dp,
+    val taskVerticalPadding: Dp,
+    val taskControlSize: Dp,
+    val taskInnerSize: Dp,
+    val taskCheckSize: Dp,
+    val taskGap: Dp,
+    val taskFontSize: TextUnit,
+    val taskMaxLines: Int,
+    val emptyContainerSize: Dp,
+    val emptyCornerRadius: Dp,
+    val emptyIconSize: Dp,
+    val emptySpacer: Dp,
+    val emptyTitleFontSize: TextUnit
+)
+
+private fun responsiveWidgetMetrics(compact: Boolean): WidgetMetrics = WidgetMetrics(
+    outerPadding = if (compact) 6.dp else 12.dp,
+    titleFontSize = if (compact) 18.sp else 24.sp,
+    addTouchSize = if (compact) 48.dp else 64.dp,
+    addHaloSize = if (compact) 42.dp else 58.dp,
+    addContainerSize = if (compact) 28.dp else 42.dp,
+    addIconSize = if (compact) 14.dp else 18.dp,
+    accentTopPadding = if (compact) 1.dp else 4.dp,
+    accentBottomPadding = if (compact) 3.dp else 5.dp,
+    accentDashWidth = if (compact) 24.dp else 36.dp,
+    accentDashHeight = if (compact) 3.dp else 5.dp,
+    accentGap = 5.dp,
+    accentDotSize = if (compact) 5.dp else 7.dp,
+    taskVerticalPadding = if (compact) 2.dp else 5.dp,
+    taskControlSize = if (compact) 20.dp else 26.dp,
+    taskInnerSize = if (compact) 14.dp else 18.dp,
+    taskCheckSize = if (compact) 14.dp else 16.dp,
+    taskGap = if (compact) 10.dp else 12.dp,
+    taskFontSize = if (compact) 14.sp else 16.sp,
+    taskMaxLines = if (compact) 1 else 2,
+    emptyContainerSize = if (compact) 44.dp else 56.dp,
+    emptyCornerRadius = if (compact) 16.dp else 20.dp,
+    emptyIconSize = if (compact) 24.dp else 30.dp,
+    emptySpacer = if (compact) 8.dp else 12.dp,
+    emptyTitleFontSize = if (compact) 14.sp else 15.sp
+)
+
+private fun scaledDp(side: Dp, fraction: Float, minimum: Dp, maximum: Dp): Dp =
+    (side.value * fraction).coerceIn(minimum.value, maximum.value).dp
+
+private fun scaledSp(side: Dp, fraction: Float, minimum: Float, maximum: Float): TextUnit =
+    (side.value * fraction).coerceIn(minimum, maximum).sp
+
+private fun squareWidgetMetrics(side: Dp): WidgetMetrics {
+    val taskControlSize = scaledDp(side, 0.095f, 18.dp, 28.dp)
+    val addContainerSize = scaledDp(side, 0.14f, 26.dp, 42.dp)
+    val emptyContainerSize = scaledDp(side, 0.20f, 40.dp, 56.dp)
+    return WidgetMetrics(
+        outerPadding = scaledDp(side, 0.07f, 10.dp, 24.dp),
+        titleFontSize = scaledSp(side, 0.10f, 18f, 30f),
+        addTouchSize = scaledDp(side, 0.22f, 40.dp, 64.dp),
+        addHaloSize = scaledDp(side, 0.20f, 36.dp, 58.dp),
+        addContainerSize = addContainerSize,
+        addIconSize = scaledDp(side, 0.07f, 13.dp, 18.dp),
+        accentTopPadding = scaledDp(side, 0.008f, 1.dp, 3.dp),
+        accentBottomPadding = scaledDp(side, 0.012f, 2.dp, 4.dp),
+        accentDashWidth = scaledDp(side, 0.13f, 24.dp, 40.dp),
+        accentDashHeight = scaledDp(side, 0.018f, 3.dp, 5.dp),
+        accentGap = scaledDp(side, 0.025f, 5.dp, 8.dp),
+        accentDotSize = scaledDp(side, 0.025f, 5.dp, 8.dp),
+        taskVerticalPadding = scaledDp(side, 0.045f, 6.dp, 16.dp),
+        taskControlSize = taskControlSize,
+        taskInnerSize = (taskControlSize.value * 0.70f).dp,
+        taskCheckSize = (taskControlSize.value * 0.70f).dp,
+        taskGap = scaledDp(side, 0.045f, 8.dp, 14.dp),
+        taskFontSize = scaledSp(side, 0.075f, 14f, 21f),
+        taskMaxLines = 1,
+        emptyContainerSize = emptyContainerSize,
+        emptyCornerRadius = (emptyContainerSize.value * 0.36f).dp,
+        emptyIconSize = (emptyContainerSize.value * 0.55f).dp,
+        emptySpacer = scaledDp(side, 0.04f, 7.dp, 12.dp),
+        emptyTitleFontSize = scaledSp(side, 0.065f, 13f, 16f)
+    )
+}
+
+private fun squareTaskViewportHeight(metrics: WidgetMetrics): Dp {
+    val rowHeight = metrics.taskControlSize.value +
+        (metrics.taskVerticalPadding.value * 2f) + 1f
+    return (rowHeight * 3f).dp
+}
+
 @Composable
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare: Boolean) {
     val size = LocalSize.current
     val layoutSize = widgetLayoutSize(size, forceSquare)
-    val compact = isCompactWidget(layoutSize, forceSquare)
+    val compact = isCompactWidget(layoutSize)
+    val targetSquareProportions = forceSquare && usesTargetSquareProportions(layoutSize.width)
+    val metrics = if (targetSquareProportions) {
+        squareWidgetMetrics(layoutSize.width)
+    } else {
+        responsiveWidgetMetrics(compact)
+    }
     val dividerWidth = widgetDividerWidth(layoutSize.width)
-    val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
@@ -229,7 +327,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                 Column(
                     modifier = GlanceModifier
                     .fillMaxSize()
-                    .padding(outerPadding)
+                    .padding(metrics.outerPadding)
                     .clickable(actionStartActivity(openAppIntent)),
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
@@ -242,66 +340,83 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = if (compact) 18.sp else 24.sp,
+                        fontSize = metrics.titleFontSize,
                         fontWeight = FontWeight.Bold
                     )
                 )
                 Box(
                     modifier = GlanceModifier
                         // Keep the touch target generous while making the visual button smaller.
-                        .size(if (compact) 48.dp else 64.dp)
+                        .size(metrics.addTouchSize)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.widget_plus_halo),
                         contentDescription = null,
-                        modifier = GlanceModifier.size(if (compact) 42.dp else 58.dp),
+                        modifier = GlanceModifier.size(metrics.addHaloSize),
                         contentScale = ContentScale.FillBounds,
                         colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
                     )
                     Box(
                         modifier = GlanceModifier
-                            .size(if (compact) 28.dp else 42.dp)
+                            .size(metrics.addContainerSize)
                             .background(GlanceTheme.colors.primaryContainer)
-                            .cornerRadius(if (compact) 14.dp else 21.dp),
+                            .cornerRadius((metrics.addContainerSize.value / 2f).dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
                             provider = ImageProvider(R.drawable.ic_add),
                             contentDescription = context.getString(R.string.add_task),
-                            modifier = GlanceModifier.size(if (compact) 14.dp else 18.dp),
+                            modifier = GlanceModifier.size(metrics.addIconSize),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                         )
                     }
                 }
             }
             Row(
-                modifier = GlanceModifier.padding(top = if (compact) 1.dp else 4.dp, bottom = if (compact) 3.dp else 5.dp),
+                modifier = GlanceModifier.padding(
+                    top = metrics.accentTopPadding,
+                    bottom = metrics.accentBottomPadding
+                ),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
-                Box(GlanceModifier.size(if (compact) 24.dp else 36.dp, if (compact) 3.dp else 5.dp).background(GlanceTheme.colors.primary).cornerRadius(8.dp)) {}
-                Spacer(GlanceModifier.width(5.dp))
-                Box(GlanceModifier.size(if (compact) 5.dp else 7.dp).background(GlanceTheme.colors.primary).cornerRadius(8.dp)) {}
+                Box(
+                    GlanceModifier
+                        .size(metrics.accentDashWidth, metrics.accentDashHeight)
+                        .background(GlanceTheme.colors.primary)
+                        .cornerRadius(8.dp)
+                ) {}
+                Spacer(GlanceModifier.width(metrics.accentGap))
+                Box(
+                    GlanceModifier
+                        .size(metrics.accentDotSize)
+                        .background(GlanceTheme.colors.primary)
+                        .cornerRadius(8.dp)
+                ) {}
             }
 
             if (tasks.isEmpty()) {
                 EmptyWidgetState(
                     modifier = GlanceModifier.defaultWeight(),
-                    compact = compact,
+                    metrics = metrics,
                     context = context
                 )
             } else {
                 LazyColumn(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .defaultWeight(),
+                    modifier = GlanceModifier.fillMaxWidth().let { modifier ->
+                        if (targetSquareProportions) {
+                            modifier.height(squareTaskViewportHeight(metrics))
+                        } else {
+                            modifier.defaultWeight()
+                        }
+                    },
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
                     items(items = tasks, itemId = { it.id }) { task ->
                         WidgetTaskRow(
                             task = task,
-                            compact = compact,
+                            metrics = metrics,
                             dividerWidth = dividerWidth,
                             showDivider = task.id != tasks.lastOrNull()?.id
                         )
@@ -315,7 +430,11 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
 }
 
 @Composable
-private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context: Context) {
+private fun EmptyWidgetState(
+    modifier: GlanceModifier,
+    metrics: WidgetMetrics,
+    context: Context
+) {
     Column(
         modifier = modifier
             .fillMaxWidth(),
@@ -324,24 +443,24 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
     ) {
         Box(
             modifier = GlanceModifier
-                .size(if (compact) 44.dp else 56.dp)
+                .size(metrics.emptyContainerSize)
                 .background(GlanceTheme.colors.tertiaryContainer)
-                .cornerRadius(if (compact) 16.dp else 20.dp),
+                .cornerRadius(metrics.emptyCornerRadius),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 provider = ImageProvider(R.drawable.ic_check),
                 contentDescription = null,
-                modifier = GlanceModifier.size(if (compact) 24.dp else 30.dp),
+                modifier = GlanceModifier.size(metrics.emptyIconSize),
                 colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer)
             )
         }
-        Spacer(GlanceModifier.height(if (compact) 8.dp else 12.dp))
+        Spacer(GlanceModifier.height(metrics.emptySpacer))
         Text(
             text = context.getString(R.string.widget_all_clear),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurface,
-                fontSize = if (compact) 14.sp else 15.sp,
+                fontSize = metrics.emptyTitleFontSize,
                 fontWeight = FontWeight.Bold
             )
         )
@@ -359,14 +478,13 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
 @Composable
 private fun WidgetTaskRow(
     task: TaskEntity,
-    compact: Boolean,
+    metrics: WidgetMetrics,
     dividerWidth: Dp,
     showDivider: Boolean
 ) {
-    val verticalPadding: Dp = if (compact) 2.dp else 5.dp
     val rowModifier = GlanceModifier
         .fillMaxWidth()
-        .padding(vertical = verticalPadding)
+        .padding(vertical = metrics.taskVerticalPadding)
         .let { modifier ->
             if (task.completed) {
                 modifier
@@ -385,7 +503,7 @@ private fun WidgetTaskRow(
         ) {
         Box(
             modifier = GlanceModifier
-                .size(if (compact) 20.dp else 26.dp)
+                .size(metrics.taskControlSize)
                 .background(
                     if (task.completed) {
                         GlanceTheme.colors.primaryContainer
@@ -393,28 +511,28 @@ private fun WidgetTaskRow(
                         GlanceTheme.colors.primary
                     }
                 )
-                    .cornerRadius(if (compact) 10.dp else 13.dp),
+                    .cornerRadius((metrics.taskControlSize.value / 2f).dp),
             contentAlignment = Alignment.Center
         ) {
             if (task.completed) {
                 Image(
                     provider = ImageProvider(R.drawable.ic_check),
                     contentDescription = null,
-                    modifier = GlanceModifier.size(if (compact) 14.dp else 16.dp),
+                    modifier = GlanceModifier.size(metrics.taskCheckSize),
                     colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                 )
             } else {
                 Box(
                     modifier = GlanceModifier
-                    .size(if (compact) 14.dp else 18.dp)
+                    .size(metrics.taskInnerSize)
                         .background(GlanceTheme.colors.widgetBackground)
-                        .cornerRadius(if (compact) 7.dp else 9.dp)
+                        .cornerRadius((metrics.taskInnerSize.value / 2f).dp)
                 ) {
                     Spacer(GlanceModifier.fillMaxSize())
                 }
             }
         }
-        Spacer(GlanceModifier.width(if (compact) 10.dp else 12.dp))
+        Spacer(GlanceModifier.width(metrics.taskGap))
         Text(
             text = task.title,
             modifier = GlanceModifier.defaultWeight(),
@@ -424,7 +542,7 @@ private fun WidgetTaskRow(
                 } else {
                     GlanceTheme.colors.onSurface
                 },
-                fontSize = if (compact) 14.sp else 16.sp,
+                fontSize = metrics.taskFontSize,
                 fontWeight = FontWeight.Normal,
                 textDecoration = if (task.completed) {
                     androidx.glance.text.TextDecoration.LineThrough
@@ -432,7 +550,7 @@ private fun WidgetTaskRow(
                     androidx.glance.text.TextDecoration.None
                 }
             ),
-            maxLines = if (compact) 1 else 2
+            maxLines = metrics.taskMaxLines
         )
         }
         if (showDivider) {

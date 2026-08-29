@@ -9,6 +9,7 @@ import com.jarzeckil.dontforget.widget.isCompactWidget
 import com.jarzeckil.dontforget.widget.widgetDividerWidth
 import com.jarzeckil.dontforget.widget.squareWidgetSize
 import com.jarzeckil.dontforget.widget.widgetLayoutSize
+import com.jarzeckil.dontforget.widget.usesTargetSquareProportions
 import androidx.compose.ui.unit.DpSize
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -98,9 +99,10 @@ class TaskEntityTest {
     }
 
     @Test
-    fun squareWidgetKeepsCompactProportionsAtSmallSquareSize() {
-        assertTrue(isCompactWidget(DpSize(220.dp, 220.dp), forceSquare = true))
-        assertFalse(isCompactWidget(DpSize(330.dp, 330.dp), forceSquare = true))
+    fun squareWidgetUsesTargetProportionsWhenEnoughSpaceIsAvailable() {
+        assertFalse(usesTargetSquareProportions(179.dp))
+        assertTrue(usesTargetSquareProportions(180.dp))
+        assertTrue(usesTargetSquareProportions(330.dp))
     }
 
     @Test
