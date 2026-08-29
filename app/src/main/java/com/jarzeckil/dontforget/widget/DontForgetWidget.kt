@@ -143,7 +143,7 @@ class ToggleTaskAction : ActionCallback {
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val size = LocalSize.current
     val compact = size.width < 180.dp || size.height < 180.dp
-    val outerPadding = if (compact) 12.dp else 16.dp
+    val outerPadding = if (compact) 8.dp else 16.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
@@ -171,22 +171,22 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = if (compact) 24.sp else 28.sp,
+                        fontSize = if (compact) 20.sp else 28.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 48.dp else 56.dp)
+                        .size(if (compact) 40.dp else 56.dp)
                         .background(GlanceTheme.colors.primary)
-                        .cornerRadius(if (compact) 24.dp else 28.dp)
+                        .cornerRadius(if (compact) 20.dp else 28.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_add),
                         contentDescription = context.getString(R.string.add_task),
-                        modifier = GlanceModifier.size(if (compact) 26.dp else 30.dp),
+                        modifier = GlanceModifier.size(if (compact) 22.dp else 30.dp),
                         colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)
                     )
                 }
