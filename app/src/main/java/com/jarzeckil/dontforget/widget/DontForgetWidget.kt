@@ -144,7 +144,7 @@ class ToggleTaskAction : ActionCallback {
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val size = LocalSize.current
     val compact = size.width < 180.dp || size.height < 180.dp
-    val outerPadding = if (compact) 8.dp else 16.dp
+    val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
@@ -183,33 +183,33 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
-                        fontSize = if (compact) 20.sp else 28.sp,
+                        fontSize = if (compact) 18.sp else 24.sp,
                         fontWeight = FontWeight.Bold
                     )
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 40.dp else 56.dp)
+                        .size(if (compact) 36.dp else 46.dp)
                         .background(GlanceTheme.colors.primary)
-                        .cornerRadius(if (compact) 20.dp else 28.dp)
+                        .cornerRadius(if (compact) 18.dp else 23.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         provider = ImageProvider(R.drawable.ic_add),
                         contentDescription = context.getString(R.string.add_task),
-                        modifier = GlanceModifier.size(if (compact) 22.dp else 30.dp),
+                        modifier = GlanceModifier.size(if (compact) 20.dp else 24.dp),
                         colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)
                     )
                 }
             }
             Row(
-                modifier = GlanceModifier.padding(top = if (compact) 2.dp else 6.dp, bottom = if (compact) 4.dp else 8.dp),
+                modifier = GlanceModifier.padding(top = if (compact) 1.dp else 4.dp, bottom = if (compact) 3.dp else 5.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
-                Box(GlanceModifier.size(if (compact) 28.dp else 40.dp, if (compact) 4.dp else 6.dp).background(GlanceTheme.colors.tertiary).cornerRadius(8.dp)) {}
-                Spacer(GlanceModifier.width(6.dp))
-                Box(GlanceModifier.size(if (compact) 6.dp else 8.dp).background(GlanceTheme.colors.primary).cornerRadius(8.dp)) {}
+                Box(GlanceModifier.size(if (compact) 24.dp else 36.dp, if (compact) 3.dp else 5.dp).background(GlanceTheme.colors.primary).cornerRadius(8.dp)) {}
+                Spacer(GlanceModifier.width(5.dp))
+                Box(GlanceModifier.size(if (compact) 5.dp else 7.dp).background(GlanceTheme.colors.primary).cornerRadius(8.dp)) {}
             }
 
             if (tasks.isEmpty()) {
@@ -282,7 +282,7 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
 
 @Composable
 private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
-    val verticalPadding: Dp = if (compact) 7.dp else 10.dp
+    val verticalPadding: Dp = if (compact) 3.dp else 5.dp
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .padding(vertical = verticalPadding)
@@ -297,13 +297,14 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
                 )
             }
         }
-    Row(
-        modifier = rowModifier,
-        verticalAlignment = Alignment.Vertical.CenterVertically
-    ) {
+    Column(modifier = GlanceModifier.fillMaxWidth()) {
+        Row(
+            modifier = rowModifier,
+            verticalAlignment = Alignment.Vertical.CenterVertically
+        ) {
         Box(
             modifier = GlanceModifier
-                .size(if (compact) 30.dp else 34.dp)
+                .size(if (compact) 24.dp else 30.dp)
                 .background(
                     if (task.completed) {
                         GlanceTheme.colors.primaryContainer
@@ -311,7 +312,7 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
                         GlanceTheme.colors.primary
                     }
                 )
-                    .cornerRadius(if (compact) 15.dp else 17.dp),
+                    .cornerRadius(if (compact) 12.dp else 15.dp),
             contentAlignment = Alignment.Center
         ) {
             if (task.completed) {
@@ -324,9 +325,9 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
             } else {
                 Box(
                     modifier = GlanceModifier
-                    .size(if (compact) 20.dp else 24.dp)
+                    .size(if (compact) 16.dp else 20.dp)
                         .background(GlanceTheme.colors.widgetBackground)
-                        .cornerRadius(if (compact) 10.dp else 12.dp)
+                        .cornerRadius(if (compact) 8.dp else 10.dp)
                 ) {
                     Spacer(GlanceModifier.fillMaxSize())
                 }
@@ -342,8 +343,8 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
                 } else {
                     GlanceTheme.colors.onSurface
                 },
-                fontSize = if (compact) 16.sp else 18.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 14.sp else 16.sp,
+                fontWeight = FontWeight.Normal,
                 textDecoration = if (task.completed) {
                     androidx.glance.text.TextDecoration.LineThrough
                 } else {
@@ -352,5 +353,12 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
             ),
             maxLines = if (compact) 1 else 2
         )
+        }
+        Box(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(GlanceTheme.colors.surfaceVariant)
+        ) {}
     }
 }
