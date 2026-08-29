@@ -70,14 +70,23 @@ internal fun widgetDividerWidth(widgetWidth: Dp): Dp =
 internal fun squareWidgetSize(size: DpSize): Dp =
     minOf(size.width, size.height)
 
-class DontForgetWidget : GlanceAppWidget() {
+internal fun widgetLayoutSize(size: DpSize, forceSquare: Boolean): DpSize =
+    if (forceSquare) {
+        val side = squareWidgetSize(size)
+        DpSize(side, side)
+    } else {
+        size
+    }
+
+abstract class BaseDontForgetWidget(
+    private val forceSquare: Boolean
+) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
-    override val previewSizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(110.dp, 110.dp),
-            DpSize(220.dp, 220.dp)
-        )
-    )
+    override val previewSizeMode = if (forceSquare) {
+        SizeMode.Responsive(setOf(DpSize(220.dp, 220.dp), DpSize(330.dp, 330.dp)))
+    } else {
+        SizeMode.Responsive(setOf(DpSize(220.dp, 140.dp), DpSize(220.dp, 220.dp)))
+    }
 
     override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
         val database = DontForgetDatabase.getInstance(context)
@@ -106,7 +115,7 @@ class DontForgetWidget : GlanceAppWidget() {
 
         provideContent {
             val tasks by tasksFlow.collectAsState(initial = initialWidgetTasks)
-            WidgetContent(tasks = tasks, context = context)
+            WidgetContent(tasks = tasks, context = context, forceSquare = forceSquare)
         }
     }
 
@@ -130,19 +139,24 @@ class DontForgetWidget : GlanceAppWidget() {
                         dateEpochDay = LocalDate.now().toEpochDay()
                     )
                 ),
-                context = context
+                context = context,
+                forceSquare = forceSquare
             )
         }
     }
 }
 
+class DontForgetWidget : BaseDontForgetWidget(forceSquare = false)
+
+class DontForgetSquareWidget : BaseDontForgetWidget(forceSquare = true)
+
 class DontForgetWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DontForgetWidget()
 }
 
-/** Fixed 2x2 provider shown separately in the widget picker. */
+/** Square provider shown separately in the widget picker. */
 class DontForgetSquareWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = DontForgetWidget()
+    override val glanceAppWidget: GlanceAppWidget = DontForgetSquareWidget()
 }
 
 class ToggleTaskAction : ActionCallback {
@@ -167,13 +181,11 @@ class ToggleTaskAction : ActionCallback {
 }
 
 @Composable
-private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
+private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare: Boolean) {
     val size = LocalSize.current
-    val compact = isCompactWidget(size)
-    // A launcher may allocate a non-square rectangle during resize. Keep the
-    // rendered card square and center it inside that allocation.
-    val squareSize = squareWidgetSize(size)
-    val dividerWidth = widgetDividerWidth(squareSize)
+    val layoutSize = widgetLayoutSize(size, forceSquare)
+    val compact = isCompactWidget(layoutSize)
+    val dividerWidth = widgetDividerWidth(layoutSize.width)
     val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -191,8 +203,11 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
             contentAlignment = Alignment.Center
         ) {
             Box(
-                modifier = GlanceModifier
-                    .size(squareSize)
+                modifier = (if (forceSquare) {
+                    GlanceModifier.size(layoutSize.width)
+                } else {
+                    GlanceModifier.fillMaxSize()
+                })
                     .background(GlanceTheme.colors.widgetBackground)
                     .cornerRadius(android.R.dimen.system_app_widget_background_radius)
             ) {

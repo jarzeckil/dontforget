@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.mutableStateOf
 import com.jarzeckil.dontforget.ui.theme.DontForgetTheme
 import com.jarzeckil.dontforget.widget.DontForgetWidgetReceiver
+import com.jarzeckil.dontforget.widget.DontForgetSquareWidgetReceiver
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import kotlinx.coroutines.launch
 
@@ -57,6 +58,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             GlanceAppWidgetManager(this@MainActivity).setWidgetPreviews(
                 DontForgetWidgetReceiver::class,
+                intSetOf(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+            )
+            GlanceAppWidgetManager(this@MainActivity).setWidgetPreviews(
+                DontForgetSquareWidgetReceiver::class,
                 intSetOf(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
             )
         }

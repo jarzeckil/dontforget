@@ -8,14 +8,19 @@ suspend fun refreshDontForgetWidgets(
     context: Context,
     firstGlanceId: GlanceId? = null
 ) {
-    val widget = DontForgetWidget()
     val manager = GlanceAppWidgetManager(context)
-    val glanceIds = manager.getGlanceIds(DontForgetWidget::class.java)
+    val widgetVariants = listOf(
+        DontForgetWidget() to DontForgetWidget::class.java,
+        DontForgetSquareWidget() to DontForgetSquareWidget::class.java
+    )
 
-    firstGlanceId?.let { glanceId ->
-        if (glanceId in glanceIds) widget.update(context, glanceId)
-    }
-    glanceIds.filterNot { it == firstGlanceId }.forEach { glanceId ->
-        widget.update(context, glanceId)
+    widgetVariants.forEach { (widget, widgetClass) ->
+        val glanceIds = manager.getGlanceIds(widgetClass)
+        firstGlanceId?.takeIf { it in glanceIds }?.let { glanceId ->
+            widget.update(context, glanceId)
+        }
+        glanceIds.filterNot { it == firstGlanceId }.forEach { glanceId ->
+            widget.update(context, glanceId)
+        }
     }
 }

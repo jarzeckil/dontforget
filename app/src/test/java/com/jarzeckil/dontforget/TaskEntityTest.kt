@@ -8,6 +8,7 @@ import com.jarzeckil.dontforget.widget.WidgetTransientCompletion
 import com.jarzeckil.dontforget.widget.isCompactWidget
 import com.jarzeckil.dontforget.widget.widgetDividerWidth
 import com.jarzeckil.dontforget.widget.squareWidgetSize
+import com.jarzeckil.dontforget.widget.widgetLayoutSize
 import androidx.compose.ui.unit.DpSize
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -100,6 +101,14 @@ class TaskEntityTest {
     fun widgetSurfaceUsesShorterSideWhenResized() {
         assertEquals(140.dp, squareWidgetSize(DpSize(220.dp, 140.dp)))
         assertEquals(220.dp, squareWidgetSize(DpSize(220.dp, 220.dp)))
+    }
+
+    @Test
+    fun squareLayoutUsesShorterSideWhileResponsiveLayoutKeepsBounds() {
+        val resized = DpSize(260.dp, 180.dp)
+
+        assertEquals(DpSize(180.dp, 180.dp), widgetLayoutSize(resized, forceSquare = true))
+        assertEquals(resized, widgetLayoutSize(resized, forceSquare = false))
     }
 
     private fun task(type: RecurrenceType, interval: Int? = null) = TaskEntity(
