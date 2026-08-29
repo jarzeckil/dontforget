@@ -1,6 +1,19 @@
 # DontForget
 
-DontForget is a small, private Android todo app built around a Material You daily-task widget. It keeps tasks on the device so the things to remember are visible without an account, cloud sync, ads, analytics, notifications, or network access.
+DontForget is a small Android app I made because I wanted a simple **today widget** on my home screen.
+
+That was basically the whole idea.
+
+I liked the convenience of widgets from apps like Google Tasks or TickTick, but I didn’t want to sign in, sync anything to the cloud, or install a full productivity system just to see a few things I need to do today.
+
+So DontForget is intentionally simple:
+
+- add a task,
+- assign it to a day,
+- see today’s tasks on the home screen,
+- tap a task in the widget when it’s done.
+
+The app itself is mostly there to manage what appears in the widget.
 
 ## Screenshots
 
@@ -14,53 +27,90 @@ DontForget is a small, private Android todo app built around a Material You dail
   <img src="assets/screenshots/current-widget.png" width="320" alt="DontForget widget screenshot">
 </p>
 
-## Features
+## What it does
 
-- Create, edit, complete, and delete tasks.
-- Assign tasks to a date.
-- Repeat tasks daily or every X days.
-- Review completed tasks in history.
-- Add and complete today's tasks from the home-screen widget.
-- Light and dark system themes with Android dynamic colors.
+- Shows today’s tasks in a Material You home-screen widget.
+- Lets you complete tasks directly from the widget.
+- Lets you quickly add tasks from the app or widget.
+- Supports tasks assigned to specific days.
+- Supports simple repeating tasks:
+    - every day,
+    - every X days.
+- Keeps a history of completed tasks.
+- Uses Android dynamic colors and follows the system light/dark theme.
+
+## What it deliberately doesn't do
+
+DontForget isn't meant to be another Todoist.
+
+There are no:
+
+- accounts,
+- cloud sync,
+- analytics,
+- ads,
+- notifications,
+- collaboration features,
+- tags,
+- priorities,
+- calendar integrations,
+- productivity dashboards.
+
+Everything stays on the device and the app doesn't request internet access.
 
 ## Requirements
 
-- Android 12 (API 31) or newer.
-- Android Studio with a JDK supported by the Android Gradle Plugin.
-- A Pixel Launcher or compatible launcher for the widget.
+- Android 12 / API 31 or newer.
+- A launcher with Android widget support.
 
-## Build and test
+The app is mainly developed and tested on a Pixel running GrapheneOS.
 
-Open the project in Android Studio or run the Gradle wrapper from the repository root:
+## Build
+
+Open the project in Android Studio, or use the Gradle wrapper:
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Instrumented tests require an Android 12+ emulator or device:
+Instrumented tests:
 
 ```sh
 ./gradlew connectedDebugAndroidTest
 ```
 
-The release build is intentionally unsigned unless a local `keystore.properties` file is provided. See [`keystore.properties.example`](keystore.properties.example) and [`.github/workflows/release.yml`](.github/workflows/release.yml) for the signing flow used by GitHub Releases.
+## Install
 
-## Install a release
+APK builds are available under [GitHub Releases](https://github.com/jarzeckil/dontforget/releases).
 
-Download the APK attached to a [GitHub Release](https://github.com/jarzeckil/dontforget/releases), verify its SHA-256 checksum, and install it on an Android 12+ device. The first release is distributed as an APK for direct installation; no account or network connection is required at runtime.
+Download the APK and install it on an Android 12+ device.
 
 ## Privacy
 
-DontForget is offline-first. Task data is stored in a local Room database. The application requests no `INTERNET` permission and includes no backend, analytics, advertising, tracking, or external service SDKs. Jetpack Glance brings a small set of AndroidX widget/WorkManager components transitively; DontForget does not schedule network work or transmit task data. See [`PRIVACY.md`](PRIVACY.md) for the complete privacy statement.
+All tasks are stored locally in a Room database.
 
-## Scope
+DontForget has:
 
-This project intentionally stays within the MVP described in [`SPEC.md`](SPEC.md). It does not provide accounts, synchronization, notifications, categories, tags, priorities, calendar integration, or collaboration features.
+- no `INTERNET` permission,
+- no backend,
+- no analytics,
+- no tracking,
+- no advertising SDKs.
+
+See [`PRIVACY.md`](PRIVACY.md) for more details.
+
+## Project scope
+
+This is a small personal project, so I’m intentionally trying to keep it focused.
+
+The current scope is documented in [`SPEC.md`](SPEC.md).
 
 ## Contributing
 
-Bug reports and focused pull requests are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making a change.
+Bug reports and focused pull requests are welcome.
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
-DontForget is released under the MIT License. See [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE).
