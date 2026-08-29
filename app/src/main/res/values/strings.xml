@@ -44,6 +44,8 @@
     <string name="widget_add_hint">Tap + to add one</string>
     <string name="widget_more">+%1$d more</string>
     <string name="widget_preview_task">Plan the day</string>
+    <string name="widget_preview_task_two">Move your body</string>
+    <string name="widget_preview_task_three">Drink water</string>
     <string name="widget_preview_more">+1 more</string>
     <string name="widget_description">Today’s tasks</string>
 </resources>

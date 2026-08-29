@@ -59,6 +59,14 @@ import kotlinx.coroutines.withContext
 
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
 
+private const val WIDGET_DIVIDER_FRACTION = 0.72f
+
+internal fun isCompactWidget(size: DpSize): Boolean =
+    size.width < 180.dp || size.height < 180.dp
+
+internal fun widgetDividerWidth(widgetWidth: Dp): Dp =
+    (widgetWidth.value * WIDGET_DIVIDER_FRACTION).dp
+
 class DontForgetWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = SizeMode.Responsive(
@@ -107,6 +115,16 @@ class DontForgetWidget : GlanceAppWidget() {
                         id = 1,
                         title = context.getString(R.string.widget_preview_task),
                         dateEpochDay = LocalDate.now().toEpochDay()
+                    ),
+                    TaskEntity(
+                        id = 2,
+                        title = context.getString(R.string.widget_preview_task_two),
+                        dateEpochDay = LocalDate.now().toEpochDay()
+                    ),
+                    TaskEntity(
+                        id = 3,
+                        title = context.getString(R.string.widget_preview_task_three),
+                        dateEpochDay = LocalDate.now().toEpochDay()
                     )
                 ),
                 context = context
@@ -143,7 +161,8 @@ class ToggleTaskAction : ActionCallback {
 @Composable
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val size = LocalSize.current
-    val compact = size.width < 180.dp || size.height < 180.dp
+    val compact = isCompactWidget(size)
+    val dividerWidth = widgetDividerWidth(size.width)
     val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -189,18 +208,31 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 )
                 Box(
                     modifier = GlanceModifier
-                        .size(if (compact) 36.dp else 46.dp)
-                        .background(GlanceTheme.colors.primary)
-                        .cornerRadius(if (compact) 18.dp else 23.dp)
+                        .size(if (compact) 48.dp else 68.dp)
                         .clickable(actionStartActivity(addIntent)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        provider = ImageProvider(R.drawable.ic_add),
-                        contentDescription = context.getString(R.string.add_task),
-                        modifier = GlanceModifier.size(if (compact) 20.dp else 24.dp),
-                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)
+                        provider = ImageProvider(R.drawable.widget_plus_halo),
+                        contentDescription = null,
+                        modifier = GlanceModifier.fillMaxSize(),
+                        contentScale = ContentScale.FillBounds,
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
                     )
+                    Box(
+                        modifier = GlanceModifier
+                            .size(if (compact) 32.dp else 48.dp)
+                            .background(GlanceTheme.colors.primaryContainer)
+                            .cornerRadius(if (compact) 16.dp else 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_add),
+                            contentDescription = context.getString(R.string.add_task),
+                            modifier = GlanceModifier.size(if (compact) 18.dp else 24.dp),
+                            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
+                        )
+                    }
                 }
             }
             Row(
@@ -228,7 +260,9 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                     items(items = tasks, itemId = { it.id }) { task ->
                         WidgetTaskRow(
                             task = task,
-                            compact = compact
+                            compact = compact,
+                            dividerWidth = dividerWidth,
+                            showDivider = task.id != tasks.lastOrNull()?.id
                         )
                     }
                 }
@@ -281,8 +315,13 @@ private fun EmptyWidgetState(modifier: GlanceModifier, compact: Boolean, context
 }
 
 @Composable
-private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
-    val verticalPadding: Dp = if (compact) 3.dp else 5.dp
+private fun WidgetTaskRow(
+    task: TaskEntity,
+    compact: Boolean,
+    dividerWidth: Dp,
+    showDivider: Boolean
+) {
+    val verticalPadding: Dp = if (compact) 2.dp else 5.dp
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .padding(vertical = verticalPadding)
@@ -354,11 +393,13 @@ private fun WidgetTaskRow(task: TaskEntity, compact: Boolean) {
             maxLines = if (compact) 1 else 2
         )
         }
-        Box(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(GlanceTheme.colors.surfaceVariant)
-        ) {}
+        if (showDivider) {
+            Box(
+                modifier = GlanceModifier
+                    .width(dividerWidth)
+                    .height(1.dp)
+                    .background(GlanceTheme.colors.surfaceVariant)
+            ) {}
+        }
     }
 }

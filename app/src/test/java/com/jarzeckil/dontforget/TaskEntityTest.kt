@@ -5,12 +5,16 @@ import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.widget.activeTasksForWidget
 import com.jarzeckil.dontforget.widget.tasksForWidget
 import com.jarzeckil.dontforget.widget.WidgetTransientCompletion
+import com.jarzeckil.dontforget.widget.isCompactWidget
+import com.jarzeckil.dontforget.widget.widgetDividerWidth
+import androidx.compose.ui.unit.DpSize
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.unit.dp
 
 class TaskEntityTest {
     private val startDate = LocalDate.of(2026, 8, 27)
@@ -78,6 +82,17 @@ class TaskEntityTest {
 
         assertTrue(WidgetTransientCompletion.show(task))
         assertFalse(WidgetTransientCompletion.show(task))
+    }
+
+    @Test
+    fun widgetDividerUsesTargetProportion() {
+        assertEquals(158.4f, widgetDividerWidth(220.dp).value, 0.01f)
+    }
+
+    @Test
+    fun widgetUsesCompactLayoutBelowBreakpoint() {
+        assertTrue(isCompactWidget(DpSize(110.dp, 220.dp)))
+        assertFalse(isCompactWidget(DpSize(220.dp, 220.dp)))
     }
 
     private fun task(type: RecurrenceType, interval: Int? = null) = TaskEntity(

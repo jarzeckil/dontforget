@@ -6,18 +6,19 @@
     <!-- Organic lower-right accent from the target widget. The transparent canvas lets the
          native Glance content remain interactive above it. -->
     <path
-        android:fillColor="#FFFF696D"
+        android:fillColor="#FFFFFFFF"
         android:pathData="M400,155 C346,148 303,163 275,196 C245,231 245,271 266,315 C286,356 274,386 237,400 L400,400 Z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,310a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,310a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,310a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,310a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M255,345a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M293,345a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M331,345a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M369,345a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,380a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,380a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,380a3,3 0,1 0,0.1 0z" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,380a3,3 0,1 0,0.1 0z" />
+    <!-- Explicit circles avoid arc-parser artefacts when RemoteViews scales the vector. -->
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M255,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M293,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M331,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M369,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,377 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,377 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,377 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,377 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
 </vector>
