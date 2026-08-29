@@ -7,13 +7,12 @@
          native Glance content remain interactive above it. -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M400,155 C346,148 303,163 275,196 C245,231 245,271 266,315 C286,356 274,386 237,400 L400,400 Z" />
+        android:pathData="M400,155 C349,145 303,159 273,195 C239,236 250,278 274,321 C295,359 276,389 226,400 L400,400 Z" />
     <!-- Explicit circles avoid arc-parser artefacts when RemoteViews scales the vector. -->
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,307 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M255,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M293,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M331,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
     <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M369,342 m-3,0 a3,3 0,1 0,6,0 a3,3 0,1 0,-6,0" />
