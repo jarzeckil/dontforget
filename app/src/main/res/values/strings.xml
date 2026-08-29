@@ -2,6 +2,13 @@
     <string name="app_name">DontForget</string>
     <string name="today">Today</string>
     <string name="completed">Completed</string>
+    <string name="plan">Plan</string>
+    <string name="plan_supporting">Everything coming up</string>
+    <string name="completed_supporting">A record of what you finished</string>
+    <plurals name="active_task_count"><item quantity="one">%d task today</item><item quantity="other">%d tasks today</item></plurals>
+    <string name="today_focus">Keep the momentum going</string>
+    <string name="no_planned_tasks">Nothing planned yet</string>
+    <string name="plan_empty_supporting">Add a task for today or a day ahead.</string>
     <string name="completed_count">Completed · %1$d</string>
     <string name="all_clear_today">All clear today</string>
     <string name="add_task_supporting">Add a task when something needs remembering.</string>

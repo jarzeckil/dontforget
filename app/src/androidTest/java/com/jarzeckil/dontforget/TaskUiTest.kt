@@ -18,7 +18,9 @@ class TaskUiTest {
         val todayNodes = composeRule.onAllNodesWithText("Today").fetchSemanticsNodes()
         assertEquals(1, todayNodes.size)
         val completedNodes = composeRule.onAllNodesWithText("Completed").fetchSemanticsNodes()
-        assertEquals(0, completedNodes.size)
+        assertEquals(1, completedNodes.size)
+        val planNodes = composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes()
+        assertEquals(1, planNodes.size)
     }
 
     @Test

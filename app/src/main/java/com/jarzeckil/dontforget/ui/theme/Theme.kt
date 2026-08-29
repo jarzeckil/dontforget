@@ -16,13 +16,27 @@ import androidx.compose.ui.unit.dp
 private val DarkColorScheme = darkColorScheme(
     primary = FallbackDarkPrimary,
     secondary = FallbackDarkSecondary,
-    tertiary = FallbackDarkTertiary
+    tertiary = FallbackDarkTertiary,
+    surface = FallbackDarkSurface,
+    surfaceContainer = FallbackDarkSurfaceContainer,
+    surfaceContainerLow = FallbackDarkSurfaceContainerLow,
+    surfaceContainerHigh = FallbackDarkSurfaceContainerHigh,
+    onSurface = FallbackDarkOnSurface,
+    onSurfaceVariant = FallbackDarkOnSurfaceVariant,
+    outline = FallbackDarkOutline
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = FallbackLightPrimary,
     secondary = FallbackLightSecondary,
-    tertiary = FallbackLightTertiary
+    tertiary = FallbackLightTertiary,
+    surface = FallbackLightSurface,
+    surfaceContainer = FallbackLightSurfaceContainer,
+    surfaceContainerLow = FallbackLightSurfaceContainerLow,
+    surfaceContainerHigh = FallbackLightSurfaceContainerHigh,
+    onSurface = FallbackLightOnSurface,
+    onSurfaceVariant = FallbackLightOnSurfaceVariant,
+    outline = FallbackLightOutline
 )
 
 private val AppShapes = Shapes(
