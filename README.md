@@ -37,7 +37,7 @@ Instrumented tests require an Android 12+ emulator or device:
 ./gradlew connectedDebugAndroidTest
 ```
 
-The release build is intentionally unsigned unless a local `keystore.properties` file is provided. See [`keystore.properties.example`](keystore.properties.example) and [`.github/workflows/release.yml`](.github/workflows/release.yml) for the signing flow used by GitHub Releases.
+The release build is intentionally unsigned unless a local `keystore.properties` file is provided. See [`keystore.properties.example`](keystore.properties.example), [`docs/releasing.md`](docs/releasing.md), and [`.github/workflows/release.yml`](.github/workflows/release.yml) for the signing flow used by GitHub Releases.
 
 ## Install a release
 
