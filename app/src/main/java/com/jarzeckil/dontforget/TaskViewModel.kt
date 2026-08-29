@@ -28,6 +28,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         .flatMapLatest { date -> repository.observeTasksForDate(date.toEpochDay()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val planTasks: StateFlow<List<TaskEntity>> = today
+        .flatMapLatest { date -> repository.observeActiveTasksFromDate(date.toEpochDay()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val completedTasks: StateFlow<List<TaskEntity>> = repository
         .observeCompletedTasks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.jarzeckil.dontforget.data.DontForgetDatabase
 import com.jarzeckil.dontforget.data.RecurrenceType
+import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -104,5 +105,66 @@ class TaskDatabaseTest {
         val tasks = database.taskDao().observeTasksForDate(today.toEpochDay()).first()
 
         assertEquals(listOf("Today"), tasks.map { it.title })
+    }
+
+    @Test
+    fun planQueryExcludesPastAndCompletedTasksAndUsesStableChronologicalOrdering() = runBlocking {
+        val repository = TaskRepository(database)
+        val startDate = LocalDate.of(2026, 8, 27)
+
+        val tasks = listOf(
+            TaskEntity(
+                id = 10,
+                title = "Past",
+                dateEpochDay = startDate.minusDays(1).toEpochDay(),
+                createdAt = 10L
+            ),
+            TaskEntity(
+                id = 11,
+                title = "Today later",
+                dateEpochDay = startDate.toEpochDay(),
+                createdAt = 200L
+            ),
+            TaskEntity(
+                id = 12,
+                title = "Today first",
+                dateEpochDay = startDate.toEpochDay(),
+                createdAt = 100L
+            ),
+            TaskEntity(
+                id = 13,
+                title = "Tomorrow later",
+                dateEpochDay = startDate.plusDays(1).toEpochDay(),
+                createdAt = 500L
+            ),
+            TaskEntity(
+                id = 14,
+                title = "Tomorrow first",
+                dateEpochDay = startDate.plusDays(1).toEpochDay(),
+                createdAt = 100L
+            ),
+            TaskEntity(
+                id = 15,
+                title = "Today same creation time",
+                dateEpochDay = startDate.toEpochDay(),
+                createdAt = 100L
+            ),
+            TaskEntity(
+                id = 16,
+                title = "Completed future",
+                dateEpochDay = startDate.plusDays(2).toEpochDay(),
+                completed = true,
+                createdAt = 1L,
+                completedAt = 900L
+            )
+        )
+        tasks.forEach { database.taskDao().insert(it) }
+
+        val planTasks = repository.observeActiveTasksFromDate(startDate.toEpochDay()).first()
+
+        assertEquals(
+            listOf(12L, 15L, 11L, 14L, 13L),
+            planTasks.map { it.id }
+        )
     }
 }

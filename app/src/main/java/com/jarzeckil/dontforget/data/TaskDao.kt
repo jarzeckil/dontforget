@@ -30,6 +30,16 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
+        WHERE completed = 0
+          AND dateEpochDay >= :startDateEpochDay
+        ORDER BY dateEpochDay ASC, createdAt ASC, id ASC
+        """
+    )
+    fun observeActiveTasksFromDate(startDateEpochDay: Long): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
         WHERE completed = 1
         ORDER BY completedAt DESC, dateEpochDay DESC, createdAt DESC
         """
