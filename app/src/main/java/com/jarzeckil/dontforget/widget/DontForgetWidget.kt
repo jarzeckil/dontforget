@@ -167,7 +167,10 @@ class ToggleTaskAction : ActionCallback {
 private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     val size = LocalSize.current
     val compact = isCompactWidget(size)
-    val dividerWidth = widgetDividerWidth(size.width)
+    // A launcher may allocate a non-square rectangle during resize. Keep the
+    // rendered card square and center it inside that allocation.
+    val squareSize = minOf(size.width, size.height)
+    val dividerWidth = widgetDividerWidth(squareSize)
     val outerPadding = if (compact) 6.dp else 12.dp
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -181,23 +184,29 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(GlanceTheme.colors.widgetBackground)
-                .cornerRadius(android.R.dimen.system_app_widget_background_radius)
+                .clickable(actionStartActivity(openAppIntent)),
+            contentAlignment = Alignment.Center
         ) {
-            Image(
-                provider = ImageProvider(R.drawable.widget_accent_cutout),
-                contentDescription = null,
-                modifier = GlanceModifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
-            )
-            Column(
+            Box(
                 modifier = GlanceModifier
+                    .size(squareSize)
+                    .background(GlanceTheme.colors.widgetBackground)
+                    .cornerRadius(android.R.dimen.system_app_widget_background_radius)
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.widget_accent_cutout),
+                    contentDescription = null,
+                    modifier = GlanceModifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds,
+                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
+                )
+                Column(
+                    modifier = GlanceModifier
                     .fillMaxSize()
                     .padding(outerPadding)
                     .clickable(actionStartActivity(openAppIntent)),
-                horizontalAlignment = Alignment.Horizontal.Start
-            ) {
+                    horizontalAlignment = Alignment.Horizontal.Start
+                ) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Vertical.CenterVertically
@@ -273,6 +282,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                     }
                 }
             }
+                }
             }
         }
     }
