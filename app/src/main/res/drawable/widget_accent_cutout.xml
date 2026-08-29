@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="400dp"
+    android:height="400dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <!-- Organic lower-right accent from the target widget. The transparent canvas lets the
+         native Glance content remain interactive above it. -->
+    <path
+        android:fillColor="#FFFF696D"
+        android:pathData="M400,155 C346,148 303,163 275,196 C245,231 245,271 266,315 C286,356 274,386 237,400 L400,400 Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,310a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,310a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,310a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,310a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M255,345a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M293,345a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M331,345a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M369,345a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M274,380a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M312,380a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.38" android:pathData="M350,380a3,3 0,1 0,0.1 0z" />
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M388,380a3,3 0,1 0,0.1 0z" />
+</vector>

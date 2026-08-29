@@ -33,6 +33,7 @@ import androidx.glance.color.DynamicThemeColorProviders
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -153,15 +154,25 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
     }
 
     GlanceTheme(colors = DynamicThemeColorProviders) {
-        Column(
+        Box(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(GlanceTheme.colors.widgetBackground)
                 .cornerRadius(android.R.dimen.system_app_widget_background_radius)
-                .padding(outerPadding)
-                .clickable(actionStartActivity(openAppIntent)),
-            horizontalAlignment = Alignment.Horizontal.Start
         ) {
+            Image(
+                provider = ImageProvider(R.drawable.widget_accent_cutout),
+                contentDescription = null,
+                modifier = GlanceModifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds
+            )
+            Column(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .padding(outerPadding)
+                    .clickable(actionStartActivity(openAppIntent)),
+                horizontalAlignment = Alignment.Horizontal.Start
+            ) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Vertical.CenterVertically
@@ -220,6 +231,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                         )
                     }
                 }
+            }
             }
         }
     }
