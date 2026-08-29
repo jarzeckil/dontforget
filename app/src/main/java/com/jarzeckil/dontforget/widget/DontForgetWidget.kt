@@ -344,7 +344,7 @@ private fun WidgetTaskRow(
         ) {
         Box(
             modifier = GlanceModifier
-                .size(if (compact) 24.dp else 30.dp)
+                .size(if (compact) 20.dp else 26.dp)
                 .background(
                     if (task.completed) {
                         GlanceTheme.colors.primaryContainer
@@ -352,22 +352,22 @@ private fun WidgetTaskRow(
                         GlanceTheme.colors.primary
                     }
                 )
-                    .cornerRadius(if (compact) 12.dp else 15.dp),
+                    .cornerRadius(if (compact) 10.dp else 13.dp),
             contentAlignment = Alignment.Center
         ) {
             if (task.completed) {
                 Image(
                     provider = ImageProvider(R.drawable.ic_check),
                     contentDescription = null,
-                    modifier = GlanceModifier.size(if (compact) 17.dp else 19.dp),
+                    modifier = GlanceModifier.size(if (compact) 14.dp else 16.dp),
                     colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
                 )
             } else {
                 Box(
                     modifier = GlanceModifier
-                    .size(if (compact) 16.dp else 20.dp)
+                    .size(if (compact) 14.dp else 18.dp)
                         .background(GlanceTheme.colors.widgetBackground)
-                        .cornerRadius(if (compact) 8.dp else 10.dp)
+                        .cornerRadius(if (compact) 7.dp else 9.dp)
                 ) {
                     Spacer(GlanceModifier.fillMaxSize())
                 }
