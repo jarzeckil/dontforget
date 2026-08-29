@@ -1,5 +1,7 @@
 *.iml
 .gradle
+/.gradle-user/
+/.kotlin/
 /local.properties
 /.idea/caches
 /.idea/libraries
@@ -14,3 +16,11 @@
 .cxx
 local.properties
 .idea/
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+*.sha256
+/Microsoft/
+/dontforget_adaptive_icon_assets/
