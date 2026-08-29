@@ -540,7 +540,11 @@ private fun WidgetTaskRow(
                 color = if (task.completed) {
                     GlanceTheme.colors.onSurfaceVariant
                 } else {
-                    GlanceTheme.colors.onSurface
+                    // The decorative accent uses the dynamic primary color.  Using the
+                    // background's foreground color here keeps task labels distinct from that
+                    // accent, especially with palettes where primary and onSurface are both
+                    // light/pink.
+                    GlanceTheme.colors.onBackground
                 },
                 fontSize = metrics.taskFontSize,
                 fontWeight = FontWeight.Normal,
