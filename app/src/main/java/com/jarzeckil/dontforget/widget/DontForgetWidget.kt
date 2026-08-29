@@ -164,7 +164,8 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context) {
                 provider = ImageProvider(R.drawable.widget_accent_cutout),
                 contentDescription = null,
                 modifier = GlanceModifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.tertiary)
             )
             Column(
                 modifier = GlanceModifier
