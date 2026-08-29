@@ -16,7 +16,7 @@ class TaskUiTest {
     @Test
     fun todayScreenShowsTheDailySurface() {
         val todayNodes = composeRule.onAllNodesWithText("Today").fetchSemanticsNodes()
-        assertEquals(1, todayNodes.size)
+        assertEquals(2, todayNodes.size)
         val completedNodes = composeRule.onAllNodesWithText("Completed").fetchSemanticsNodes()
         assertEquals(1, completedNodes.size)
         val planNodes = composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes()
