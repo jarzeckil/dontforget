@@ -20,13 +20,13 @@ val hasReleaseSigning = requiredSigningProperties.all { property ->
 android {
     namespace = "com.jarzeckil.dontforget"
     compileSdk {
-        version = release(37)
+        version = release(35)
     }
 
     defaultConfig {
         applicationId = "com.jarzeckil.dontforget"
         minSdk = 31
-        targetSdk = 37
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
 

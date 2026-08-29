@@ -23,7 +23,7 @@ jobs:
         uses: android-actions/setup-android@v3
       - name: Install Android platform
         shell: bash
-        run: sdkmanager "platforms;android-37"
+        run: sdkmanager "platforms;android-35"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests and debug build
