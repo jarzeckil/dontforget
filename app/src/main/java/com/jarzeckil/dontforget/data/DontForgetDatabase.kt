@@ -15,7 +15,7 @@ class DontForgetConverters {
     fun toRecurrenceType(value: String): RecurrenceType = RecurrenceType.valueOf(value)
 }
 
-@Database(entities = [TaskEntity::class], version = 2, exportSchema = false)
+@Database(entities = [TaskEntity::class], version = 3, exportSchema = false)
 @TypeConverters(DontForgetConverters::class)
 abstract class DontForgetDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
@@ -30,12 +30,49 @@ abstract class DontForgetDatabase : RoomDatabase() {
                     context.applicationContext,
                     DontForgetDatabase::class.java,
                     "dontforget.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
 
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceSourceId INTEGER")
+            }
+        }
+
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceSeriesId TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceAnchorEpochDay INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN recurrenceWeekdaysMask INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    WITH RECURSIVE chain(id, root) AS (
+                        SELECT id, id FROM tasks WHERE recurrenceSourceId IS NULL
+                        UNION ALL
+                        SELECT tasks.id, chain.root
+                        FROM tasks JOIN chain ON tasks.recurrenceSourceId = chain.id
+                    )
+                    UPDATE tasks
+                    SET recurrenceSeriesId = CAST(
+                        COALESCE((SELECT root FROM chain WHERE chain.id = tasks.id), tasks.id)
+                        AS TEXT
+                    )
+                    WHERE recurrenceType != 'NONE'
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    UPDATE tasks
+                    SET recurrenceAnchorEpochDay = COALESCE(
+                        (SELECT MIN(rootTask.dateEpochDay)
+                         FROM tasks rootTask
+                         WHERE rootTask.recurrenceSeriesId = tasks.recurrenceSeriesId),
+                        dateEpochDay
+                    )
+                    WHERE recurrenceType != 'NONE'
+                    """.trimIndent()
+                )
             }
         }
     }

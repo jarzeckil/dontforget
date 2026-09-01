@@ -22,6 +22,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = TaskRepository(DontForgetDatabase.getInstance(application))
     private val today = MutableStateFlow(LocalDate.now())
 
+    init {
+        synchronizeToday()
+    }
+
     val todayDate: StateFlow<LocalDate> = today
 
     val todayTasks: StateFlow<List<TaskEntity>> = today
@@ -39,6 +43,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshToday() {
         val currentDate = LocalDate.now()
         if (today.value != currentDate) today.value = currentDate
+        synchronizeToday()
+    }
+
+    fun synchronizeToday() {
+        viewModelScope.launch {
+            repository.synchronizeRecurrencesThrough(LocalDate.now().toEpochDay())
+        }
     }
 
     fun saveTask(
@@ -47,6 +58,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         date: LocalDate,
         recurrenceType: RecurrenceType,
         recurrenceIntervalDays: Int?,
+        recurrenceWeekdaysMask: Int = 0,
         onSaved: () -> Unit
     ) {
         viewModelScope.launch {
@@ -55,16 +67,17 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     title = title,
                     dateEpochDay = date.toEpochDay(),
                     recurrenceType = recurrenceType,
-                    recurrenceIntervalDays = recurrenceIntervalDays
+                    recurrenceIntervalDays = recurrenceIntervalDays,
+                    recurrenceWeekdaysMask = recurrenceWeekdaysMask
                 )
             } else {
-                repository.updateTask(
-                    existingTask.copy(
-                        title = title,
-                        dateEpochDay = date.toEpochDay(),
-                        recurrenceType = recurrenceType,
-                        recurrenceIntervalDays = recurrenceIntervalDays
-                    )
+                repository.updateSeriesFrom(
+                    task = existingTask,
+                    title = title,
+                    dateEpochDay = date.toEpochDay(),
+                    recurrenceType = recurrenceType,
+                    intervalDays = recurrenceIntervalDays,
+                    weekdaysMask = recurrenceWeekdaysMask
                 )
             }
             refreshDontForgetWidgets(getApplication())
@@ -89,6 +102,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
             repository.deleteTask(task)
+            refreshDontForgetWidgets(getApplication())
+        }
+    }
+
+    fun restoreTask(taskId: Long) {
+        viewModelScope.launch {
+            repository.restoreTask(taskId)
             refreshDontForgetWidgets(getApplication())
         }
     }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.jarzeckil.dontforget.ui.theme.DontForgetTheme
 import com.jarzeckil.dontforget.widget.DontForgetWidgetReceiver
 import com.jarzeckil.dontforget.widget.DontForgetSquareWidgetReceiver
+import com.jarzeckil.dontforget.widget.WidgetDateChangeReceiver
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         publishWidgetPreview()
+        WidgetDateChangeReceiver.scheduleNextRefresh(this)
     }
 
     override fun onNewIntent(intent: Intent?) {

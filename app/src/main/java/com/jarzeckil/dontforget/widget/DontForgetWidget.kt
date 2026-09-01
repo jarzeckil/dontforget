@@ -93,6 +93,7 @@ abstract class BaseDontForgetWidget(
 
     override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
         val database = DontForgetDatabase.getInstance(context)
+        TaskRepository(database).synchronizeRecurrencesThrough(LocalDate.now().toEpochDay())
         val taskDao = database.taskDao()
         val dateEpochDay = LocalDate.now().toEpochDay()
         val initialTasks = withContext(Dispatchers.IO) {

@@ -40,6 +40,8 @@
     <string name="does_not_repeat">Does not repeat</string>
     <string name="every_day">Every day</string>
     <string name="every_x_days">Every X days</string>
+    <string name="weekly">Selected days</string>
+    <string name="select_weekdays">Days of the week</string>
     <string name="widget_all_clear">All clear today</string>
     <string name="widget_add_hint">Tap + to add one</string>
     <string name="widget_more">+%1$d more</string>
