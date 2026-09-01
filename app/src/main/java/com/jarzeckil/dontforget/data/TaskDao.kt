@@ -21,22 +21,33 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
+        WHERE deleted = 0 AND (dateEpochDay = :dateEpochDay OR (dateEpochDay < :dateEpochDay AND completed = 0))
+        ORDER BY completed ASC, dateEpochDay ASC, createdAt ASC
+        """
+    )
+    fun observeTasksForTodayWithOverdue(dateEpochDay: Long): Flow<List<TaskEntity>>
+
+    @Query(
+        """
+        SELECT * FROM tasks
         WHERE dateEpochDay = :dateEpochDay AND deleted = 0
         ORDER BY completed ASC, createdAt ASC
         """
     )
     suspend fun getTasksForDate(dateEpochDay: Long): List<TaskEntity>
 
+    @Query("SELECT * FROM tasks WHERE deleted = 0 AND completed = 0 AND dateEpochDay <= :dateEpochDay ORDER BY dateEpochDay ASC, createdAt ASC")
+    suspend fun getActiveTasksThroughDate(dateEpochDay: Long): List<TaskEntity>
+
     @Query(
         """
         SELECT * FROM tasks
         WHERE completed = 0
           AND deleted = 0
-          AND dateEpochDay >= :startDateEpochDay
         ORDER BY dateEpochDay ASC, createdAt ASC, id ASC
         """
     )
-    fun observeActiveTasksFromDate(startDateEpochDay: Long): Flow<List<TaskEntity>>
+    fun observeActiveTasksFromDate(): Flow<List<TaskEntity>>
 
     @Query(
         """

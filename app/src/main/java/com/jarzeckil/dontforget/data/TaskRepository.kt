@@ -10,8 +10,11 @@ class TaskRepository(private val database: DontForgetDatabase) {
     fun observeTasksForDate(dateEpochDay: Long): Flow<List<TaskEntity>> =
         taskDao.observeTasksForDate(dateEpochDay)
 
+    fun observeTasksForTodayWithOverdue(dateEpochDay: Long): Flow<List<TaskEntity>> =
+        taskDao.observeTasksForTodayWithOverdue(dateEpochDay)
+
     fun observeActiveTasksFromDate(startDateEpochDay: Long): Flow<List<TaskEntity>> =
-        taskDao.observeActiveTasksFromDate(startDateEpochDay)
+        taskDao.observeActiveTasksFromDate()
 
     fun observeCompletedTasks(): Flow<List<TaskEntity>> = taskDao.observeCompletedTasks()
 

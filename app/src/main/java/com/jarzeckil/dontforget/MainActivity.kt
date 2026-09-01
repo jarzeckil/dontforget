@@ -16,6 +16,7 @@ import com.jarzeckil.dontforget.ui.theme.DontForgetTheme
 import com.jarzeckil.dontforget.widget.DontForgetWidgetReceiver
 import com.jarzeckil.dontforget.widget.DontForgetSquareWidgetReceiver
 import com.jarzeckil.dontforget.widget.WidgetDateChangeReceiver
+import com.jarzeckil.dontforget.reminder.ReminderScheduler
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import kotlinx.coroutines.launch
 
@@ -40,6 +41,8 @@ class MainActivity : ComponentActivity() {
         }
         publishWidgetPreview()
         WidgetDateChangeReceiver.scheduleNextRefresh(this)
+        ReminderScheduler.createChannel(this)
+        ReminderScheduler.schedule(this)
     }
 
     override fun onNewIntent(intent: Intent?) {

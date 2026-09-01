@@ -24,6 +24,7 @@
     <string name="completed_state">Completed</string>
     <string name="not_completed_state">Not completed</string>
     <string name="task_completed">Task completed</string>
+    <string name="task_deleted">Task deleted</string>
     <string name="undo">Undo</string>
     <string name="new_task">New task</string>
     <string name="edit_task">Edit task</string>
@@ -42,6 +43,7 @@
     <string name="every_x_days">Every X days</string>
     <string name="weekly">Selected days</string>
     <string name="select_weekdays">Days of the week</string>
+    <string name="select_at_least_one_day">Select at least one day</string>
     <string name="widget_all_clear">All clear today</string>
     <string name="widget_add_hint">Tap + to add one</string>
     <string name="widget_more">+%1$d more</string>
@@ -52,4 +54,16 @@
     <string name="widget_description">Today’s tasks</string>
     <string name="widget_square_label">Today (square)</string>
     <string name="widget_resizable_label">Today (resizable)</string>
+    <string name="settings">Settings</string>
+    <string name="open_settings">Open settings</string>
+    <string name="show_completed_in_widget">Keep completed tasks on widget</string>
+    <string name="show_completed_in_widget_supporting">Completed tasks move to the bottom and are crossed out.</string>
+    <string name="dynamic_widget_background">Use dynamic widget background</string>
+    <string name="dynamic_widget_background_supporting">Turn off to use a neutral system surface behind dynamic task cards.</string>
+    <string name="end_of_day_reminder">End-of-day reminder</string>
+    <string name="end_of_day_reminder_supporting">Remind me about unfinished tasks.</string>
+    <string name="reminder_time">Reminder time</string>
+    <string name="back_to_tasks">Back to tasks</string>
+    <string name="reminder_notification_title">Unfinished tasks</string>
+    <plurals name="reminder_notification_count"><item quantity="one">You have 1 unfinished task</item><item quantity="other">You have %d unfinished tasks</item></plurals>
 </resources>

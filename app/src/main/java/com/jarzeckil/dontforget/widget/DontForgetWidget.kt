@@ -52,10 +52,13 @@ import com.jarzeckil.dontforget.R
 import com.jarzeckil.dontforget.data.DontForgetDatabase
 import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
+import com.jarzeckil.dontforget.data.SettingsStore
+import com.jarzeckil.dontforget.data.AppSettings
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
@@ -95,31 +98,37 @@ abstract class BaseDontForgetWidget(
         val database = DontForgetDatabase.getInstance(context)
         TaskRepository(database).synchronizeRecurrencesThrough(LocalDate.now().toEpochDay())
         val taskDao = database.taskDao()
+        val settingsStore = SettingsStore(context)
+        val initialSettings = settingsStore.settings.first()
         val dateEpochDay = LocalDate.now().toEpochDay()
         val initialTasks = withContext(Dispatchers.IO) {
-            taskDao.getTasksForDate(dateEpochDay).let(::activeTasksForWidget)
+            taskDao.getTasksForDate(dateEpochDay)
         }
         val tasksFlow = combine(
-            taskDao.observeTasksForDate(dateEpochDay).map(::activeTasksForWidget),
-            WidgetTransientCompletion.tasks
-        ) { activeTasks, transientCompletedTasks ->
+            taskDao.observeTasksForDate(dateEpochDay),
+            WidgetTransientCompletion.tasks,
+            settingsStore.settings
+        ) { allTasks, transientCompletedTasks, settings ->
             tasksForWidget(
-                activeTasks = activeTasks,
+                activeTasks = allTasks,
                 transientCompletedTasks = transientCompletedTasks.filter {
                     it.dateEpochDay == dateEpochDay
-                }
+                },
+                showCompleted = settings.showCompletedInWidget
             )
         }
         val initialWidgetTasks = tasksForWidget(
             activeTasks = initialTasks,
             transientCompletedTasks = WidgetTransientCompletion.tasks.value.filter {
                 it.dateEpochDay == dateEpochDay
-            }
+            },
+            showCompleted = initialSettings.showCompletedInWidget
         )
 
         provideContent {
             val tasks by tasksFlow.collectAsState(initial = initialWidgetTasks)
-            WidgetContent(tasks = tasks, context = context, forceSquare = forceSquare)
+            val settings by settingsStore.settings.collectAsState(initial = initialSettings)
+            WidgetContent(tasks = tasks, context = context, forceSquare = forceSquare, settings = settings)
         }
     }
 
@@ -144,7 +153,8 @@ abstract class BaseDontForgetWidget(
                     )
                 ),
                 context = context,
-                forceSquare = forceSquare
+                forceSquare = forceSquare,
+                settings = AppSettings()
             )
         }
     }
@@ -173,10 +183,16 @@ class ToggleTaskAction : ActionCallback {
         val task = withContext(Dispatchers.IO) {
             DontForgetDatabase.getInstance(context).taskDao().getById(taskId)
         } ?: return
-        if (task.completed || !WidgetTransientCompletion.show(task)) return
-        WidgetTransientCompletion.scheduleRemoval(taskId) {
-            refreshDontForgetWidgets(context, firstGlanceId = glanceId)
+        val settings = SettingsStore(context).settings.first()
+        if (task.completed) {
+            if (settings.showCompletedInWidget) {
+                withContext(Dispatchers.IO) { TaskRepository(DontForgetDatabase.getInstance(context)).uncompleteTask(taskId) }
+                refreshDontForgetWidgets(context, firstGlanceId = glanceId)
+            }
+            return
         }
+        if (!WidgetTransientCompletion.show(task)) return
+        WidgetTransientCompletion.scheduleRemoval(taskId) { refreshDontForgetWidgets(context, firstGlanceId = glanceId) }
         withContext(Dispatchers.IO) {
             TaskRepository(DontForgetDatabase.getInstance(context)).completeTask(taskId)
         }
@@ -283,7 +299,7 @@ private fun squareTaskViewportHeight(metrics: WidgetMetrics): Dp {
 }
 
 @Composable
-private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare: Boolean) {
+private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare: Boolean, settings: AppSettings) {
     val size = LocalSize.current
     val layoutSize = widgetLayoutSize(size, forceSquare)
     val compact = isCompactWidget(layoutSize)
@@ -315,7 +331,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                 } else {
                     GlanceModifier.fillMaxSize()
                 })
-                    .background(GlanceTheme.colors.widgetBackground)
+                    .background(if (settings.dynamicWidgetBackground) GlanceTheme.colors.widgetBackground else GlanceTheme.colors.surface)
                     .cornerRadius(android.R.dimen.system_app_widget_background_radius)
             ) {
                 Image(
@@ -415,11 +431,12 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
                     items(items = tasks, itemId = { it.id }) { task ->
-                        WidgetTaskRow(
-                            task = task,
-                            metrics = metrics,
-                            dividerWidth = dividerWidth,
-                            showDivider = task.id != tasks.lastOrNull()?.id
+                            WidgetTaskRow(
+                                task = task,
+                                metrics = metrics,
+                                dividerWidth = dividerWidth,
+                                showDivider = task.id != tasks.lastOrNull()?.id,
+                                useCard = !settings.dynamicWidgetBackground
                         )
                     }
                 }
@@ -481,25 +498,20 @@ private fun WidgetTaskRow(
     task: TaskEntity,
     metrics: WidgetMetrics,
     dividerWidth: Dp,
-    showDivider: Boolean
+    showDivider: Boolean,
+    useCard: Boolean
 ) {
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .padding(vertical = metrics.taskVerticalPadding)
-        .let { modifier ->
-            if (task.completed) {
-                modifier
-            } else {
-                modifier.clickable(
-                    actionRunCallback<ToggleTaskAction>(
-                        parameters = actionParametersOf(TaskIdKey.to(task.id))
-                    )
-                )
-            }
-        }
+        .clickable(
+            actionRunCallback<ToggleTaskAction>(
+                parameters = actionParametersOf(TaskIdKey.to(task.id))
+            )
+        )
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Row(
-            modifier = rowModifier,
+            modifier = if (useCard) rowModifier.background(GlanceTheme.colors.primaryContainer).cornerRadius(16.dp) else rowModifier,
             verticalAlignment = Alignment.Vertical.CenterVertically
         ) {
         Box(
