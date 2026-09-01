@@ -467,7 +467,7 @@ private fun EmptyWidgetState(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                provider = ImageProvider(R.drawable.ic_check),
+                provider = ImageProvider(R.drawable.ic_task_all_clear),
                 contentDescription = null,
                 modifier = GlanceModifier.size(metrics.emptyIconSize),
                 colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer)
