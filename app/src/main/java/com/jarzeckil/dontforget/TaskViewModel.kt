@@ -112,4 +112,12 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             refreshDontForgetWidgets(getApplication())
         }
     }
+
+    fun deleteFutureSeries(task: TaskEntity) {
+        val seriesId = task.recurrenceSeriesId ?: return
+        viewModelScope.launch {
+            repository.deleteFutureSeriesOccurrences(seriesId, task.dateEpochDay)
+            refreshDontForgetWidgets(getApplication())
+        }
+    }
 }

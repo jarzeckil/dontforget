@@ -80,6 +80,7 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var selectedTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var seriesDeleteCandidate by remember { mutableStateOf<TaskEntity?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val completedMessage = stringResource(R.string.task_completed)
@@ -91,6 +92,10 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
     fun addTask() { selectedTaskId = null; showSheet = true }
     fun editTask(task: TaskEntity) { selectedTaskId = task.id; showSheet = true }
     fun deleteTask(task: TaskEntity) {
+        if (task.recurrenceSeriesId != null) {
+            seriesDeleteCandidate = task
+            return
+        }
         viewModel.deleteTask(task)
         scope.launch {
             if (snackbarHostState.showSnackbar(deletedMessage, undoLabel) == SnackbarResult.ActionPerformed) {
@@ -132,6 +137,24 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
     }
     if (showSheet) TaskEditorSheet(selectedTask, todayDate, { showSheet = false; selectedTaskId = null }, { task -> viewModel.deleteTask(task); showSheet = false; selectedTaskId = null }) { task, title, date, recurrence, interval, weekdaysMask ->
         viewModel.saveTask(task, title, date, recurrence, interval, weekdaysMask) { showSheet = false; selectedTaskId = null }
+    }
+    seriesDeleteCandidate?.let { task ->
+        AlertDialog(
+            onDismissRequest = { seriesDeleteCandidate = null },
+            title = { Text(stringResource(R.string.delete_series_title)) },
+            text = { Text(stringResource(R.string.delete_series_message)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.deleteFutureSeries(task); seriesDeleteCandidate = null }) {
+                    Text(stringResource(R.string.delete_future_occurrences))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { viewModel.deleteTask(task); seriesDeleteCandidate = null }) { Text(stringResource(R.string.delete_this_occurrence)) }
+                    TextButton(onClick = { seriesDeleteCandidate = null }) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        )
     }
 }
 
@@ -216,7 +239,7 @@ private fun AppDestination.label() = when (this) { AppDestination.TODAY -> R.str
 private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit) {
     val pending = remember { mutableStateMapOf<Long, TaskEntity>() }
     val scope = rememberCoroutineScope()
-    val active = (tasks.filterNot(TaskEntity::completed) + pending.values).distinctBy { it.id }
+    val active = (tasks + pending.values).distinctBy { it.id }
     fun complete(id: Long) {
         val task = active.firstOrNull { it.id == id } ?: return
         pending[id] = task.copy(completed = true)
@@ -226,7 +249,18 @@ private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskE
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.today), date.format(fullDateFormatter))
         if (active.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, active.size, active.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
-        TaskListOrEmpty(active, stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), onEdit, ::complete, onUncomplete, onDelete, Modifier.weight(1f))
+        if (active.isEmpty()) {
+            EmptyState(stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), Modifier.weight(1f).fillMaxWidth())
+        } else {
+            val overdue = active.filter { it.dateEpochDay < date.toEpochDay() && !it.completed }
+            val today = active.filterNot { it in overdue }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (overdue.isNotEmpty()) item { Text(stringResource(R.string.overdue), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
+                items(overdue, key = { it.id }) { TaskCard(it, onEdit, ::complete, onUncomplete, onDelete) }
+                if (today.isNotEmpty() && overdue.isNotEmpty()) item { Text(stringResource(R.string.today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
+                items(today, key = { it.id }) { TaskCard(it, onEdit, ::complete, onUncomplete, onDelete) }
+            }
+        }
     }
 }
 
@@ -294,7 +328,11 @@ private fun relativeDateLabel(date: LocalDate, today: LocalDate) = when (date) {
 private fun TaskEditorSheet(task: TaskEntity?, defaultDate: LocalDate, onDismiss: () -> Unit, onDelete: (TaskEntity) -> Unit, onSave: (TaskEntity?, String, LocalDate, RecurrenceType, Int?, Int) -> Unit) {
     var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }; var date by remember(task?.id) { mutableStateOf(task?.let { LocalDate.ofEpochDay(it.dateEpochDay) } ?: defaultDate) }; var recurrence by remember(task?.id) { mutableStateOf(task?.recurrenceType ?: RecurrenceType.NONE) }; var intervalText by remember(task?.id) { mutableStateOf(task?.recurrenceIntervalDays?.toString().orEmpty()) }; var weekdaysMask by remember(task?.id) { mutableIntStateOf(task?.recurrenceWeekdaysMask ?: 0) }; var recurrenceExpanded by remember { mutableStateOf(false) }; var editorMenuExpanded by remember { mutableStateOf(false) }; var showDatePicker by remember { mutableStateOf(false) }; var titleError by remember { mutableStateOf(false) }; var intervalError by remember { mutableStateOf(false) }; var weekdaysError by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }; val keyboardController = LocalSoftwareKeyboardController.current; val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    LaunchedEffect(Unit) { focusRequester.requestFocus(); keyboardController?.show() }
+    LaunchedEffect(Unit) {
+        delay(280)
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
     fun submit() { val clean = title.trim(); val interval = intervalText.toIntOrNull(); titleError = clean.isEmpty(); intervalError = recurrence == RecurrenceType.EVERY_X_DAYS && (interval == null || interval < 1); weekdaysError = recurrence == RecurrenceType.WEEKLY && weekdaysMask == 0; if (!titleError && !intervalError && !weekdaysError) onSave(task, clean, date, recurrence, if (recurrence == RecurrenceType.EVERY_X_DAYS) interval else null, weekdaysMask) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.imePadding()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

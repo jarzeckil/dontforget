@@ -11,3 +11,8 @@ Initial public release.
 - Completed-task history.
 - Material You app UI and home-screen widgets.
 - No account, network access, analytics, advertising, or tracking.
+## Unreleased
+
+- Added calendar-based recurring tasks, weekly day selection and overdue occurrences.
+- Added swipe deletion with recovery, Settings, widget appearance/completion preferences and local end-of-day reminders.
+- Improved widget refresh, contrast, empty state and application navigation surfaces.

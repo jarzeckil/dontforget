@@ -167,4 +167,16 @@ class TaskDatabaseTest {
             planTasks.map { it.id }
         )
     }
+
+    @Test
+    fun synchronizingRecurringSeriesCreatesMissedCalendarOccurrences() = runBlocking {
+        val repository = TaskRepository(database)
+        val startDate = LocalDate.of(2026, 8, 27)
+        repository.createTask("Daily", startDate.minusDays(2).toEpochDay(), RecurrenceType.DAILY, null)
+
+        repository.synchronizeRecurrencesThrough(startDate.toEpochDay())
+
+        val tasks = database.taskDao().getTasksForDate(startDate.toEpochDay())
+        assertEquals(listOf("Daily"), tasks.map { it.title })
+    }
 }

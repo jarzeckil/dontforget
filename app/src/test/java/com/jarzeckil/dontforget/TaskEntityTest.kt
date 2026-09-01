@@ -51,6 +51,19 @@ class TaskEntityTest {
     }
 
     @Test
+    fun weeklyTaskCreatesTheNextSelectedDay() {
+        val task = task(RecurrenceType.WEEKLY).copy(
+            recurrenceWeekdaysMask = (1 shl (java.time.DayOfWeek.MONDAY.value - 1)) or
+                (1 shl (java.time.DayOfWeek.THURSDAY.value - 1))
+        )
+
+        val next = requireNotNull(task.nextOccurrence())
+
+        assertEquals(startDate.plusDays(4).toEpochDay(), next.dateEpochDay)
+        assertEquals(task.recurrenceWeekdaysMask, next.recurrenceWeekdaysMask)
+    }
+
+    @Test
     fun widgetOnlyKeepsActiveTasks() {
         val tasks = (1..4).map { index ->
             task(RecurrenceType.NONE).copy(id = index.toLong(), completed = index == 2)
@@ -85,6 +98,14 @@ class TaskEntityTest {
 
         assertTrue(WidgetTransientCompletion.show(task))
         assertFalse(WidgetTransientCompletion.show(task))
+    }
+
+    @Test
+    fun widgetCanKeepCompletedTasksAtTheEnd() {
+        val completed = task(RecurrenceType.NONE).copy(id = 2, completed = true, createdAt = 2)
+        val active = task(RecurrenceType.NONE).copy(id = 1, createdAt = 1)
+
+        assertEquals(listOf(1L, 2L), tasksForWidget(listOf(completed, active), emptyList(), showCompleted = true).map { it.id })
     }
 
     @Test

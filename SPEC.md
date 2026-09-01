@@ -1,5 +1,15 @@
 # DontForget — MVP Implementation Specification
 
+## Implemented product revision
+
+The feedback collected in `work/feedback.md` is the current product revision and
+extends this MVP. It adds weekly day selection, overdue recurring occurrences,
+swipe-to-delete with recovery, widget appearance/completion settings, a Settings
+screen, and an optional local end-of-day reminder (default time 22:00). These
+local-only additions supersede the earlier non-goals for settings and
+notifications; accounts, cloud sync, analytics, advertising and network access
+remain out of scope.
+
 ## 1. Product Overview
 
 Build a minimal, privacy-focused Android todo application called **DontForget**.

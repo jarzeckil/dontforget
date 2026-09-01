@@ -35,8 +35,11 @@ The app itself is mostly there to manage what appears in the widget.
 - Supports tasks assigned to specific days.
 - Supports simple repeating tasks:
     - every day,
-    - every X days.
+    - every X days,
+    - selected days of the week.
 - Keeps a history of completed tasks.
+- Keeps overdue recurring occurrences visible until completed.
+- Offers local settings for widget completion visibility, widget background and an end-of-day reminder.
 - Uses Android dynamic colors and follows the system light/dark theme.
 
 ## What it deliberately doesn't do
@@ -49,7 +52,7 @@ There are no:
 - cloud sync,
 - analytics,
 - ads,
-- notifications,
+    - cloud or remote notifications,
 - collaboration features,
 - tags,
 - priorities,
@@ -57,6 +60,7 @@ There are no:
 - productivity dashboards.
 
 Everything stays on the device and the app doesn't request internet access.
+The optional reminder is a local Android notification and requires the system notification permission.
 
 ## Requirements
 
