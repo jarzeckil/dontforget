@@ -86,6 +86,7 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
     val completedMessage = stringResource(R.string.task_completed)
     val undoLabel = stringResource(R.string.undo)
     val deletedMessage = stringResource(R.string.task_deleted)
+    val seriesDeletedMessage = stringResource(R.string.series_deleted)
     val selectedTask = remember(selectedTaskId, todayTasks, planTasks, completedTasks) { (todayTasks + planTasks + completedTasks).firstOrNull { it.id == selectedTaskId } }
     LaunchedEffect(openAddTask) { if (openAddTask) { selectedTaskId = null; showSheet = true; onOpenAddTaskConsumed() } }
     BackHandler(enabled = showSheet) { showSheet = false; selectedTaskId = null }
@@ -144,13 +145,27 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
             title = { Text(stringResource(R.string.delete_series_title)) },
             text = { Text(stringResource(R.string.delete_series_message)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.deleteFutureSeries(task); seriesDeleteCandidate = null }) {
+                    TextButton(onClick = {
+                        viewModel.deleteFutureSeries(task)
+                        seriesDeleteCandidate = null
+                        scope.launch {
+                            if (snackbarHostState.showSnackbar(seriesDeletedMessage, undoLabel) == SnackbarResult.ActionPerformed) {
+                                viewModel.restoreFutureSeries(task)
+                            }
+                        }
+                    }) {
                     Text(stringResource(R.string.delete_future_occurrences))
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { viewModel.deleteTask(task); seriesDeleteCandidate = null }) { Text(stringResource(R.string.delete_this_occurrence)) }
+                    TextButton(onClick = {
+                        viewModel.deleteTask(task)
+                        seriesDeleteCandidate = null
+                        scope.launch {
+                            if (snackbarHostState.showSnackbar(deletedMessage, undoLabel) == SnackbarResult.ActionPerformed) viewModel.restoreTask(task.id)
+                        }
+                    }) { Text(stringResource(R.string.delete_this_occurrence)) }
                     TextButton(onClick = { seriesDeleteCandidate = null }) { Text(stringResource(R.string.cancel)) }
                 }
             }

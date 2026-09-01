@@ -120,4 +120,12 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             refreshDontForgetWidgets(getApplication())
         }
     }
+
+    fun restoreFutureSeries(task: TaskEntity) {
+        val seriesId = task.recurrenceSeriesId ?: return
+        viewModelScope.launch {
+            repository.restoreFutureSeriesOccurrences(seriesId, task.dateEpochDay)
+            refreshDontForgetWidgets(getApplication())
+        }
+    }
 }

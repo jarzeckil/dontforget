@@ -134,4 +134,7 @@ interface TaskDao {
         weekdaysMask: Int,
         anchorEpochDay: Long
     )
+
+    @Query("UPDATE tasks SET deleted = 0 WHERE recurrenceSeriesId = :seriesId AND dateEpochDay >= :fromEpochDay")
+    suspend fun restoreFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long)
 }

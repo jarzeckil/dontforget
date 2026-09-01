@@ -30,6 +30,7 @@
     <string name="delete_series_message">Delete this occurrence or all future occurrences?</string>
     <string name="delete_this_occurrence">This occurrence</string>
     <string name="delete_future_occurrences">All future occurrences</string>
+    <string name="series_deleted">Future occurrences deleted</string>
     <string name="undo">Undo</string>
     <string name="new_task">New task</string>
     <string name="edit_task">Edit task</string>

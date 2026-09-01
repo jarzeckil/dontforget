@@ -128,6 +128,9 @@ class TaskRepository(private val database: DontForgetDatabase) {
     suspend fun deleteFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long) =
         taskDao.deleteFutureSeriesOccurrences(seriesId, fromEpochDay)
 
+    suspend fun restoreFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long) =
+        taskDao.restoreFutureSeriesOccurrences(seriesId, fromEpochDay)
+
     suspend fun synchronizeRecurrencesThrough(targetEpochDay: Long) {
         database.withTransaction {
             taskDao.getRecurringTasks()
