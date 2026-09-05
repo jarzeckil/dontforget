@@ -14,7 +14,7 @@ class TaskRepository(private val database: DontForgetDatabase) {
         taskDao.observeTasksForTodayWithOverdue(dateEpochDay)
 
     fun observeActiveTasksFromDate(startDateEpochDay: Long): Flow<List<TaskEntity>> =
-        taskDao.observeActiveTasksFromDate()
+        taskDao.observeActiveTasksFromDate(startDateEpochDay)
 
     fun observeCompletedTasks(): Flow<List<TaskEntity>> = taskDao.observeCompletedTasks()
 
@@ -116,6 +116,9 @@ class TaskRepository(private val database: DontForgetDatabase) {
         database.withTransaction {
             val task = taskDao.getById(id) ?: return@withTransaction
             if (task.completed || task.deleted) return@withTransaction
+            if (task.recurrenceStoppedFromEpochDay?.let { task.dateEpochDay >= it } == true) {
+                return@withTransaction
+            }
 
             taskDao.update(task.copy(completed = true, completedAt = completedAt))
             task.nextOccurrence()?.takeIf {
