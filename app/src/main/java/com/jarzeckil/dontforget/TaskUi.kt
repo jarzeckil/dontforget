@@ -264,12 +264,8 @@ private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskE
     val active = tasks.distinctBy { it.id }
     fun complete(id: Long) = onComplete(id)
     val todayEpochDay = date.toEpochDay()
-    val todayTasks = active.filter { it.dateEpochDay == todayEpochDay }
-    val overdueGroups = active
-        .asSequence()
-        .filter { it.dateEpochDay < todayEpochDay && !it.completed }
-        .groupBy { it.dateEpochDay }
-        .toSortedMap()
+    val todayTasks = tasksForToday(active, todayEpochDay)
+    val overdueGroups = overdueTasksByDate(active, todayEpochDay)
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.today), date.format(fullDateFormatter))
         if (todayTasks.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, todayTasks.size, todayTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
