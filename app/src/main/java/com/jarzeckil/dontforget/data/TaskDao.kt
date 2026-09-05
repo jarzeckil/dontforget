@@ -48,11 +48,12 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE completed = 0
           AND deleted = 0
+          AND dateEpochDay >= :startDateEpochDay
           AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY dateEpochDay ASC, createdAt ASC, id ASC
         """
     )
-    fun observeActiveTasksFromDate(): Flow<List<TaskEntity>>
+    fun observeActiveTasksFromDate(startDateEpochDay: Long): Flow<List<TaskEntity>>
 
     @Query(
         """
@@ -104,7 +105,9 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE recurrenceSeriesId IS NOT NULL AND deleted = 0
+        -- Deleted occurrences remain valid schedule history. They must seed
+        -- synchronization so deleting one date does not stop the series.
+        WHERE recurrenceSeriesId IS NOT NULL
           AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY recurrenceSeriesId, dateEpochDay DESC, id DESC
         """
