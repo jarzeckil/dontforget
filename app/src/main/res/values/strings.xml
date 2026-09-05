@@ -64,8 +64,8 @@
     <string name="open_settings">Open settings</string>
     <string name="show_completed_in_widget">Keep completed tasks on widget</string>
     <string name="show_completed_in_widget_supporting">Completed tasks move to the bottom and are crossed out.</string>
-    <string name="dynamic_widget_background">Use dynamic widget background</string>
-    <string name="dynamic_widget_background_supporting">Turn off to use a neutral system surface behind dynamic task cards.</string>
+    <string name="dynamic_widget_background">Use dynamic app background</string>
+    <string name="dynamic_widget_background_supporting">Turn off to use a neutral app surface behind dynamic task cards. The widget keeps its dynamic appearance.</string>
     <string name="end_of_day_reminder">End-of-day reminder</string>
     <string name="end_of_day_reminder_supporting">Remind me about unfinished tasks.</string>
     <string name="reminder_time">Reminder time</string>

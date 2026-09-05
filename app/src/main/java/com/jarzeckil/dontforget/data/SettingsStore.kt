@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.map
 
 data class AppSettings(
     val showCompletedInWidget: Boolean = false,
-    val dynamicWidgetBackground: Boolean = true,
+    /** Controls whether the app's page/chrome surfaces use dynamic colors. */
+    val dynamicAppBackground: Boolean = true,
     val endOfDayReminderEnabled: Boolean = false,
     val reminderMinutes: Int = 22 * 60
 )
@@ -28,7 +29,7 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { values ->
         AppSettings(
             showCompletedInWidget = values[Keys.showCompleted] ?: false,
-            dynamicWidgetBackground = values[Keys.dynamicBackground] ?: true,
+            dynamicAppBackground = values[Keys.dynamicBackground] ?: true,
             endOfDayReminderEnabled = values[Keys.reminderEnabled] ?: false,
             reminderMinutes = values[Keys.reminderMinutes] ?: 22 * 60
         )
@@ -38,13 +39,13 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { values ->
             val current = AppSettings(
                 showCompletedInWidget = values[Keys.showCompleted] ?: false,
-                dynamicWidgetBackground = values[Keys.dynamicBackground] ?: true,
+                dynamicAppBackground = values[Keys.dynamicBackground] ?: true,
                 endOfDayReminderEnabled = values[Keys.reminderEnabled] ?: false,
                 reminderMinutes = values[Keys.reminderMinutes] ?: 22 * 60
             )
             transform(current).let { next ->
                 values[Keys.showCompleted] = next.showCompletedInWidget
-                values[Keys.dynamicBackground] = next.dynamicWidgetBackground
+                values[Keys.dynamicBackground] = next.dynamicAppBackground
                 values[Keys.reminderEnabled] = next.endOfDayReminderEnabled
                 values[Keys.reminderMinutes] = next.reminderMinutes.coerceIn(0, 1439)
             }

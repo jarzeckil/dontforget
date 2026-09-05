@@ -331,7 +331,9 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                 } else {
                     GlanceModifier.fillMaxSize()
                 })
-                    .background(if (settings.dynamicWidgetBackground) GlanceTheme.colors.widgetBackground else GlanceTheme.colors.surface)
+                    // Widget appearance is intentionally independent from the app
+                    // background preference and always uses its dynamic surface.
+                    .background(GlanceTheme.colors.widgetBackground)
                     .cornerRadius(android.R.dimen.system_app_widget_background_radius)
             ) {
                 Image(
@@ -436,7 +438,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                                 metrics = metrics,
                                 dividerWidth = dividerWidth,
                                 showDivider = task.id != tasks.lastOrNull()?.id,
-                                useCard = !settings.dynamicWidgetBackground
+                                useCard = false
                         )
                     }
                 }
