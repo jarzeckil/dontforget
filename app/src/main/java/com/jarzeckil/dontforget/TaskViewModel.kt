@@ -33,7 +33,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val planTasks: StateFlow<List<TaskEntity>> = today
-        .flatMapLatest { repository.observeActiveTasksFromDate(0) }
+        .flatMapLatest { date -> repository.observeActiveTasksFromDate(date.toEpochDay()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val completedTasks: StateFlow<List<TaskEntity>> = repository
@@ -113,18 +113,19 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deleteFutureSeries(task: TaskEntity) {
+    fun deleteFutureSeries(task: TaskEntity, onDeleted: (Long?) -> Unit = {}) {
         val seriesId = task.recurrenceSeriesId ?: return
         viewModelScope.launch {
-            repository.deleteFutureSeriesOccurrences(seriesId, task.dateEpochDay)
+            val previousStoppedFrom = repository.deleteFutureSeriesOccurrences(seriesId, task.dateEpochDay)
             refreshDontForgetWidgets(getApplication())
+            onDeleted(previousStoppedFrom)
         }
     }
 
-    fun restoreFutureSeries(task: TaskEntity) {
+    fun restoreFutureSeries(task: TaskEntity, previousStoppedFromEpochDay: Long? = null) {
         val seriesId = task.recurrenceSeriesId ?: return
         viewModelScope.launch {
-            repository.restoreFutureSeriesOccurrences(seriesId, task.dateEpochDay)
+            repository.restoreFutureSeriesOccurrences(seriesId, task.dateEpochDay, previousStoppedFromEpochDay)
             refreshDontForgetWidgets(getApplication())
         }
     }

@@ -136,7 +136,13 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
         }
         }
     }
-    if (showSheet) TaskEditorSheet(selectedTask, todayDate, { showSheet = false; selectedTaskId = null }, { task -> viewModel.deleteTask(task); showSheet = false; selectedTaskId = null }) { task, title, date, recurrence, interval, weekdaysMask ->
+    if (showSheet) TaskEditorSheet(selectedTask, todayDate, { showSheet = false; selectedTaskId = null }, { task ->
+        showSheet = false
+        selectedTaskId = null
+        // Keep editor deletion consistent with swipe deletion, including the
+        // recurring-series choice dialog and Undo behavior.
+        deleteTask(task)
+    }) { task, title, date, recurrence, interval, weekdaysMask ->
         viewModel.saveTask(task, title, date, recurrence, interval, weekdaysMask) { showSheet = false; selectedTaskId = null }
     }
     seriesDeleteCandidate?.let { task ->
@@ -146,11 +152,12 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
             text = { Text(stringResource(R.string.delete_series_message)) },
             confirmButton = {
                     TextButton(onClick = {
-                        viewModel.deleteFutureSeries(task)
                         seriesDeleteCandidate = null
-                        scope.launch {
-                            if (snackbarHostState.showSnackbar(seriesDeletedMessage, undoLabel) == SnackbarResult.ActionPerformed) {
-                                viewModel.restoreFutureSeries(task)
+                        viewModel.deleteFutureSeries(task) { previousStoppedFrom ->
+                            scope.launch {
+                                if (snackbarHostState.showSnackbar(seriesDeletedMessage, undoLabel) == SnackbarResult.ActionPerformed) {
+                                    viewModel.restoreFutureSeries(task, previousStoppedFrom)
+                                }
                             }
                         }
                     }) {
@@ -200,8 +207,8 @@ private fun SettingsScreen(onBack: () -> Unit) {
         SettingsToggle(
             title = stringResource(R.string.dynamic_widget_background),
             supporting = stringResource(R.string.dynamic_widget_background_supporting),
-            checked = settings.dynamicWidgetBackground
-        ) { checked -> scope.launch { store.update { it.copy(dynamicWidgetBackground = checked) }; refreshDontForgetWidgets(context) } }
+            checked = settings.dynamicAppBackground
+        ) { checked -> scope.launch { store.update { it.copy(dynamicAppBackground = checked) } } }
         SettingsToggle(
             title = stringResource(R.string.end_of_day_reminder),
             supporting = stringResource(R.string.end_of_day_reminder_supporting),
@@ -252,28 +259,42 @@ private fun AppDestination.label() = when (this) { AppDestination.TODAY -> R.str
 
 @Composable
 private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit) {
-    val pending = remember { mutableStateMapOf<Long, TaskEntity>() }
-    val scope = rememberCoroutineScope()
-    val active = (tasks + pending.values).distinctBy { it.id }
-    fun complete(id: Long) {
-        val task = active.firstOrNull { it.id == id } ?: return
-        pending[id] = task.copy(completed = true)
-        onComplete(id)
-        scope.launch { delay(240); pending.remove(id) }
-    }
+    // Room keeps completed occurrences in the list and sorts them after active
+    // ones. Keeping the source list intact lets animateItem animate that move.
+    val active = tasks.distinctBy { it.id }
+    fun complete(id: Long) = onComplete(id)
+    val todayEpochDay = date.toEpochDay()
+    val todayTasks = active.filter { it.dateEpochDay == todayEpochDay }
+    val overdueGroups = active
+        .asSequence()
+        .filter { it.dateEpochDay < todayEpochDay && !it.completed }
+        .groupBy { it.dateEpochDay }
+        .toSortedMap()
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.today), date.format(fullDateFormatter))
-        if (active.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, active.size, active.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
+        if (active.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, todayTasks.size, todayTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
         if (active.isEmpty()) {
             EmptyState(stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), Modifier.weight(1f).fillMaxWidth())
         } else {
-            val overdue = active.filter { it.dateEpochDay < date.toEpochDay() && !it.completed }
-            val today = active.filterNot { it in overdue }
+            val overdue = overdueGroups.values.flatten()
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (overdue.isNotEmpty()) item { Text(stringResource(R.string.overdue), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
-                items(overdue, key = { it.id }) { TaskCard(it, onEdit, ::complete, onUncomplete, onDelete) }
-                if (today.isNotEmpty() && overdue.isNotEmpty()) item { Text(stringResource(R.string.today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }
-                items(today, key = { it.id }) { TaskCard(it, onEdit, ::complete, onUncomplete, onDelete) }
+                overdueGroups.forEach { (epochDay, group) ->
+                    val overdueDate = LocalDate.ofEpochDay(epochDay)
+                    item(key = "overdue-header-$epochDay") {
+                        OverdueHeader(overdueDate.format(fullDateFormatter))
+                    }
+                    items(group, key = { "overdue-task-${it.id}" }) {
+                        TaskCard(it, onEdit, ::complete, onUncomplete, onDelete, Modifier.animateItem())
+                    }
+                }
+                if (todayTasks.isNotEmpty() && overdue.isNotEmpty()) {
+                    item(key = "today-header") {
+                        Text(stringResource(R.string.today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
+                items(todayTasks, key = { "today-task-${it.id}" }) {
+                    TaskCard(it, onEdit, ::complete, onUncomplete, onDelete, Modifier.animateItem())
+                }
             }
         }
     }
@@ -283,7 +304,12 @@ private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskE
 private fun PlanScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit) {
     val pending = remember { mutableStateMapOf<Long, TaskEntity>() }
     val scope = rememberCoroutineScope()
-    val displayTasks = (tasks.filterNot(TaskEntity::completed) + pending.values).distinctBy { it.id }
+    // Keep a just-completed task in the list briefly so the check state is
+    // visible before animateItem runs its removal animation.
+    val displayTasks = tasks
+        .map { pending[it.id] ?: it }
+        .filter { !it.completed || pending.containsKey(it.id) }
+        .distinctBy { it.id } + pending.values.filter { pendingTask -> tasks.none { it.id == pendingTask.id } }
     fun complete(id: Long) {
         val task = displayTasks.firstOrNull { it.id == id } ?: return
         pending[id] = task.copy(completed = true)
@@ -293,7 +319,16 @@ private fun PlanScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEn
     val groups = remember(displayTasks, date) { displayTasks.groupBy { LocalDate.ofEpochDay(it.dateEpochDay) }.toSortedMap() }
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.plan), stringResource(R.string.plan_supporting))
-        if (groups.isEmpty()) EmptyState(stringResource(R.string.no_planned_tasks), stringResource(R.string.plan_empty_supporting), Modifier.weight(1f).fillMaxWidth()) else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { groups.forEach { (groupDate, groupTasks) -> item(key = "plan-$groupDate") { DateGroup(relativeDateLabel(groupDate, date), groupTasks, onEdit, ::complete, onUncomplete, onDelete, if (groupDate == date) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary) } } }
+        if (groups.isEmpty()) EmptyState(stringResource(R.string.no_planned_tasks), stringResource(R.string.plan_empty_supporting), Modifier.weight(1f).fillMaxWidth()) else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            groups.forEach { (groupDate, groupTasks) ->
+                item(key = "plan-header-$groupDate") {
+                    DateHeader(relativeDateLabel(groupDate, date), if (groupDate == date) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
+                }
+                items(groupTasks, key = { "plan-task-${it.id}" }) {
+                    TaskCard(it, onEdit, ::complete, onUncomplete, onDelete, Modifier.animateItem())
+                }
+            }
+        }
     }
 }
 
@@ -316,7 +351,7 @@ private fun DateGroup(title: String, tasks: List<TaskEntity>, onEdit: (TaskEntit
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskCard(task: TaskEntity, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit = {}) {
+private fun TaskCard(task: TaskEntity, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit = {}, modifier: Modifier = Modifier) {
     val completionDescription = stringResource(if (task.completed) R.string.uncomplete_task else R.string.complete_task, task.title)
     val completionState = stringResource(if (task.completed) R.string.completed_state else R.string.not_completed_state)
     val dismissState = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
@@ -326,12 +361,35 @@ private fun TaskCard(task: TaskEntity, onEdit: (TaskEntity) -> Unit, onComplete:
     SwipeToDismissBox(
         state = dismissState,
         backgroundContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(20.dp)).padding(horizontal = 24.dp), contentAlignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.delete_task), tint = MaterialTheme.colorScheme.onErrorContainer) } },
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
     Surface(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onEdit(task) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).semantics { role = Role.Checkbox; contentDescription = completionDescription; stateDescription = completionState }.clickable { if (task.completed) onUncomplete(task.id) else onComplete(task.id) }, contentAlignment = Alignment.Center) { Box(Modifier.size(28.dp).background(if (task.completed) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(if (task.completed) 0.dp else 2.dp, MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) { if (task.completed) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary) } }
         Spacer(Modifier.width(8.dp)); Text(task.title, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleMedium, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None, maxLines = 2, overflow = TextOverflow.Ellipsis)
     } }
+    }
+}
+@Composable
+private fun OverdueHeader(dateLabel: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(9.dp).background(MaterialTheme.colorScheme.error, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text("${stringResource(R.string.overdue)} · $dateLabel", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun DateHeader(title: String, accent: androidx.compose.ui.graphics.Color) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(accent, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(title, style = MaterialTheme.typography.titleSmall)
     }
 }
 @Composable private fun EmptyState(title: String, subtitle: String, modifier: Modifier) { Column(modifier.padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(topStart = 32.dp, topEnd = 20.dp, bottomEnd = 32.dp, bottomStart = 20.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_task_all_clear), null, Modifier.size(42.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer) }; Spacer(Modifier.height(16.dp)); Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Spacer(Modifier.height(4.dp)); Text(subtitle, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
