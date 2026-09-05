@@ -80,7 +80,6 @@ fun DontForgetTheme(
             surface = neutral.surface,
             surfaceContainer = neutral.surfaceContainer,
             surfaceContainerLow = neutral.surfaceContainerLow,
-            surfaceContainerHigh = neutral.surfaceContainerHigh,
             onSurface = neutral.onSurface,
             onSurfaceVariant = neutral.onSurfaceVariant,
             outline = neutral.outline

@@ -205,8 +205,8 @@ private fun SettingsScreen(onBack: () -> Unit) {
             checked = settings.showCompletedInWidget
         ) { checked -> scope.launch { store.update { it.copy(showCompletedInWidget = checked) }; refreshDontForgetWidgets(context) } }
         SettingsToggle(
-            title = stringResource(R.string.dynamic_widget_background),
-            supporting = stringResource(R.string.dynamic_widget_background_supporting),
+            title = stringResource(R.string.dynamic_app_background),
+            supporting = stringResource(R.string.dynamic_app_background_supporting),
             checked = settings.dynamicAppBackground
         ) { checked -> scope.launch { store.update { it.copy(dynamicAppBackground = checked) } } }
         SettingsToggle(
@@ -272,8 +272,8 @@ private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskE
         .toSortedMap()
     TaskScreenScaffold {
         ScreenHeader(stringResource(R.string.today), date.format(fullDateFormatter))
-        if (active.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, todayTasks.size, todayTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
-        if (active.isEmpty()) {
+        if (todayTasks.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, todayTasks.size, todayTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
+        if (todayTasks.isEmpty() && overdueGroups.isEmpty()) {
             EmptyState(stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), Modifier.weight(1f).fillMaxWidth())
         } else {
             val overdue = overdueGroups.values.flatten()
