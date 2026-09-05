@@ -15,7 +15,7 @@ class DontForgetConverters {
     fun toRecurrenceType(value: String): RecurrenceType = RecurrenceType.valueOf(value)
 }
 
-@Database(entities = [TaskEntity::class], version = 3, exportSchema = false)
+@Database(entities = [TaskEntity::class], version = 4, exportSchema = false)
 @TypeConverters(DontForgetConverters::class)
 abstract class DontForgetDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
@@ -30,7 +30,7 @@ abstract class DontForgetDatabase : RoomDatabase() {
                     context.applicationContext,
                     DontForgetDatabase::class.java,
                     "dontforget.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
 
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
@@ -71,6 +71,34 @@ abstract class DontForgetDatabase : RoomDatabase() {
                         dateEpochDay
                     )
                     WHERE recurrenceType != 'NONE'
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE tasks ADD COLUMN recurrenceStoppedFromEpochDay INTEGER"
+                )
+                // A malformed/legacy database can contain duplicate materialized dates in one
+                // series. Keep the oldest row before installing the invariant below.
+                db.execSQL(
+                    """
+                    DELETE FROM tasks
+                    WHERE recurrenceSeriesId IS NOT NULL
+                      AND id NOT IN (
+                          SELECT MIN(id)
+                          FROM tasks
+                          WHERE recurrenceSeriesId IS NOT NULL
+                          GROUP BY recurrenceSeriesId, dateEpochDay
+                      )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS index_tasks_recurrenceSeriesId_dateEpochDay
+                    ON tasks (recurrenceSeriesId, dateEpochDay)
                     """.trimIndent()
                 )
             }
