@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -178,5 +180,69 @@ class TaskDatabaseTest {
 
         val tasks = database.taskDao().getTasksForDate(startDate.toEpochDay())
         assertEquals(listOf("Daily"), tasks.map { it.title })
+    }
+
+    @Test
+    fun deletingFutureSeriesSetsPersistentCutoffAndPreventsResurrection() = runBlocking {
+        val repository = TaskRepository(database)
+        val startDate = LocalDate.of(2026, 8, 27)
+        val taskId = repository.createTask("Daily", startDate.toEpochDay(), RecurrenceType.DAILY, null)
+
+        repository.completeTask(taskId)
+        val stopFrom = startDate.plusDays(1).toEpochDay()
+        val previous = repository.deleteFutureSeriesOccurrences(
+            seriesId = requireNotNull(database.taskDao().getById(taskId)?.recurrenceSeriesId),
+            fromEpochDay = stopFrom
+        )
+
+        assertNull(previous)
+        repository.synchronizeRecurrencesThrough(startDate.plusDays(5).toEpochDay())
+        assertTrue(database.taskDao().getTasksForDate(stopFrom).isEmpty())
+        assertEquals(stopFrom, database.taskDao().getById(taskId)?.recurrenceStoppedFromEpochDay)
+    }
+
+    @Test
+    fun undoingSeriesDeleteRestoresOnlyPreviousCutoff() = runBlocking {
+        val repository = TaskRepository(database)
+        val startDate = LocalDate.of(2026, 8, 27)
+        val taskId = repository.createTask("Daily", startDate.toEpochDay(), RecurrenceType.DAILY, null)
+        val seriesId = requireNotNull(database.taskDao().getById(taskId)?.recurrenceSeriesId)
+
+        repository.deleteFutureSeriesOccurrences(seriesId, startDate.plusDays(3).toEpochDay())
+        val previous = repository.deleteFutureSeriesOccurrences(seriesId, startDate.plusDays(2).toEpochDay())
+        assertEquals(startDate.plusDays(3).toEpochDay(), previous)
+        repository.restoreFutureSeriesOccurrences(seriesId, startDate.plusDays(2).toEpochDay(), previous)
+
+        repository.synchronizeRecurrencesThrough(startDate.plusDays(4).toEpochDay())
+        assertTrue(database.taskDao().getTasksForDate(startDate.plusDays(2).toEpochDay()).isNotEmpty())
+        assertTrue(database.taskDao().getTasksForDate(startDate.plusDays(3).toEpochDay()).isEmpty())
+    }
+
+    @Test
+    fun deletingSingleOccurrenceDoesNotStopRecurringSeries() = runBlocking {
+        val repository = TaskRepository(database)
+        val startDate = LocalDate.of(2026, 8, 27)
+        val taskId = repository.createTask("Daily", startDate.toEpochDay(), RecurrenceType.DAILY, null)
+        val seriesId = requireNotNull(database.taskDao().getById(taskId)?.recurrenceSeriesId)
+
+        repository.deleteTask(requireNotNull(database.taskDao().getById(taskId)))
+        repository.synchronizeRecurrencesThrough(startDate.plusDays(2).toEpochDay())
+
+        assertTrue(database.taskDao().getTasksForDate(startDate).isEmpty())
+        assertEquals(1, database.taskDao().getTasksForDate(startDate.plusDays(1).toEpochDay()).size)
+        assertEquals(1, database.taskDao().getTasksForDate(startDate.plusDays(2).toEpochDay()).size)
+        assertNull(database.taskDao().getSeriesStoppedFrom(seriesId))
+    }
+
+    @Test
+    fun undoingCompletionRemovesGeneratedNextOccurrence() = runBlocking {
+        val repository = TaskRepository(database)
+        val startDate = LocalDate.of(2026, 8, 27)
+        val taskId = repository.createTask("Daily", startDate.toEpochDay(), RecurrenceType.DAILY, null)
+
+        repository.completeTask(taskId)
+        repository.uncompleteTask(taskId)
+
+        assertFalse(database.taskDao().getTasksForDate(startDate.plusDays(1).toEpochDay()).any { !it.deleted })
     }
 }

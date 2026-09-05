@@ -52,7 +52,9 @@ class TaskRepository(private val database: DontForgetDatabase) {
         if (seriesId == null || recurrenceType == RecurrenceType.NONE) {
             if (seriesId != null) {
                 database.withTransaction {
-                    taskDao.deleteFutureSeriesOccurrences(seriesId, task.dateEpochDay + 1)
+                    // Keep completed history, but permanently stop the old series after
+                    // the occurrence being edited. The edited row becomes standalone.
+                    taskDao.setSeriesStoppedFrom(seriesId, task.dateEpochDay + 1)
                     taskDao.update(
                         task.copy(
                             title = title,
@@ -61,7 +63,8 @@ class TaskRepository(private val database: DontForgetDatabase) {
                             recurrenceIntervalDays = intervalDays,
                             recurrenceWeekdaysMask = weekdaysMask,
                             recurrenceAnchorEpochDay = null,
-                            recurrenceSeriesId = null
+                            recurrenceSeriesId = null,
+                            recurrenceStoppedFromEpochDay = null
                         )
                     )
                 }
@@ -81,7 +84,18 @@ class TaskRepository(private val database: DontForgetDatabase) {
             return
         }
         database.withTransaction {
-            taskDao.deleteFutureSeriesOccurrences(seriesId, dateEpochDay + 1)
+            // Rebuilding the pending tail avoids stale dates and old tombstones blocking
+            // the newly selected schedule. Completed history remains intact.
+            taskDao.deletePendingSeriesOccurrences(seriesId, task.dateEpochDay + 1)
+            taskDao.setSeriesStoppedFrom(seriesId, null)
+            taskDao.updateSeriesConfiguration(
+                seriesId = seriesId,
+                title = title,
+                recurrenceType = recurrenceType,
+                intervalDays = intervalDays,
+                weekdaysMask = weekdaysMask,
+                anchorEpochDay = dateEpochDay
+            )
             taskDao.update(
                 task.copy(
                     title = title,
@@ -91,7 +105,8 @@ class TaskRepository(private val database: DontForgetDatabase) {
                     recurrenceWeekdaysMask = weekdaysMask,
                     recurrenceAnchorEpochDay = dateEpochDay,
                     recurrenceSeriesId = seriesId,
-                    deleted = false
+                    deleted = false,
+                    recurrenceStoppedFromEpochDay = null
                 )
             )
         }
@@ -103,10 +118,17 @@ class TaskRepository(private val database: DontForgetDatabase) {
             if (task.completed || task.deleted) return@withTransaction
 
             taskDao.update(task.copy(completed = true, completedAt = completedAt))
-            task.nextOccurrence()?.let { nextTask ->
+            task.nextOccurrence()?.takeIf {
+                task.recurrenceStoppedFromEpochDay?.let { stop -> it.dateEpochDay < stop } ?: true
+            }?.let { nextTask ->
                 val seriesId = task.recurrenceSeriesId ?: return@let
                 if (taskDao.countSeriesOccurrence(seriesId, nextTask.dateEpochDay) == 0) {
-                    taskDao.insert(nextTask.copy(recurrenceSeriesId = seriesId))
+                    taskDao.insert(
+                        nextTask.copy(
+                            recurrenceSeriesId = seriesId,
+                            recurrenceStoppedFromEpochDay = task.recurrenceStoppedFromEpochDay
+                        )
+                    )
                 }
             }
         }
@@ -117,6 +139,9 @@ class TaskRepository(private val database: DontForgetDatabase) {
             val task = taskDao.getById(id) ?: return@withTransaction
             if (!task.completed || task.deleted) return@withTransaction
 
+            // A next occurrence created directly by this completion is not history.
+            // Remove it on Undo while retaining any single-occurrence tombstone.
+            taskDao.deletePendingOccurrenceForSource(task.id)
             taskDao.update(task.copy(completed = false, completedAt = null))
         }
     }
@@ -125,11 +150,23 @@ class TaskRepository(private val database: DontForgetDatabase) {
 
     suspend fun restoreTask(taskId: Long) = taskDao.setDeleted(taskId, false)
 
-    suspend fun deleteFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long) =
-        taskDao.deleteFutureSeriesOccurrences(seriesId, fromEpochDay)
+    suspend fun deleteFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long): Long? =
+        database.withTransaction {
+            val previousStop = taskDao.getSeriesStoppedFrom(seriesId)
+            val effectiveStop = if (previousStop == null) fromEpochDay else minOf(previousStop, fromEpochDay)
+            taskDao.setSeriesStoppedFrom(seriesId, effectiveStop)
+            previousStop
+        }
 
-    suspend fun restoreFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long) =
-        taskDao.restoreFutureSeriesOccurrences(seriesId, fromEpochDay)
+    suspend fun restoreFutureSeriesOccurrences(
+        seriesId: String,
+        fromEpochDay: Long,
+        previousStoppedFromEpochDay: Long? = null
+    ) = database.withTransaction {
+        // `fromEpochDay` is retained for source compatibility with the UI. Restoration
+        // changes only the series boundary; individually deleted occurrences stay deleted.
+        taskDao.setSeriesStoppedFrom(seriesId, previousStoppedFromEpochDay)
+    }
 
     suspend fun synchronizeRecurrencesThrough(targetEpochDay: Long) {
         database.withTransaction {
@@ -139,12 +176,19 @@ class TaskRepository(private val database: DontForgetDatabase) {
                 .forEach { occurrences ->
                     val latest = occurrences.maxByOrNull { it.dateEpochDay } ?: return@forEach
                     val seriesId = latest.recurrenceSeriesId ?: return@forEach
+                    val stoppedFrom = occurrences.mapNotNull { it.recurrenceStoppedFromEpochDay }.minOrNull()
                     var cursor = latest.dateEpochDay
                     while (cursor < targetEpochDay) {
                         val next = latest.nextOccurrenceAfter(cursor) ?: break
                         cursor = next.dateEpochDay
+                        if (stoppedFrom != null && cursor >= stoppedFrom) break
                         if (cursor <= targetEpochDay && taskDao.countSeriesOccurrence(seriesId, cursor) == 0) {
-                            taskDao.insert(next.copy(recurrenceSeriesId = seriesId))
+                            taskDao.insert(
+                                next.copy(
+                                    recurrenceSeriesId = seriesId,
+                                    recurrenceStoppedFromEpochDay = stoppedFrom
+                                )
+                            )
                         }
                     }
                 }

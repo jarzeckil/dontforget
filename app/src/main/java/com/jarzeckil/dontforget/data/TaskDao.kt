@@ -13,6 +13,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE dateEpochDay = :dateEpochDay AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY completed ASC, createdAt ASC
         """
     )
@@ -21,7 +22,9 @@ interface TaskDao {
     @Query(
         """
         SELECT * FROM tasks
-        WHERE deleted = 0 AND (dateEpochDay = :dateEpochDay OR (dateEpochDay < :dateEpochDay AND completed = 0))
+        WHERE deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
+          AND (dateEpochDay = :dateEpochDay OR (dateEpochDay < :dateEpochDay AND completed = 0))
         ORDER BY completed ASC, dateEpochDay ASC, createdAt ASC
         """
     )
@@ -31,12 +34,13 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE dateEpochDay = :dateEpochDay AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY completed ASC, createdAt ASC
         """
     )
     suspend fun getTasksForDate(dateEpochDay: Long): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE deleted = 0 AND completed = 0 AND dateEpochDay <= :dateEpochDay ORDER BY dateEpochDay ASC, createdAt ASC")
+    @Query("SELECT * FROM tasks WHERE deleted = 0 AND completed = 0 AND dateEpochDay <= :dateEpochDay AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay) ORDER BY dateEpochDay ASC, createdAt ASC")
     suspend fun getActiveTasksThroughDate(dateEpochDay: Long): List<TaskEntity>
 
     @Query(
@@ -44,6 +48,7 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE completed = 0
           AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY dateEpochDay ASC, createdAt ASC, id ASC
         """
     )
@@ -53,6 +58,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE completed = 1 AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY completedAt DESC, dateEpochDay DESC, createdAt DESC
         """
     )
@@ -70,26 +76,27 @@ interface TaskDao {
     @Delete
     suspend fun delete(task: TaskEntity)
 
-    @Query("DELETE FROM tasks WHERE recurrenceSourceId = :sourceId AND completed = 0")
+    @Query("DELETE FROM tasks WHERE recurrenceSourceId = :sourceId AND completed = 0 AND deleted = 0")
     suspend fun deletePendingOccurrenceForSource(sourceId: Long)
 
     @Query(
         """
         SELECT * FROM tasks
         WHERE recurrenceSeriesId = :seriesId AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY dateEpochDay DESC, createdAt DESC, id DESC
         """
     )
     suspend fun getSeriesTasks(seriesId: String): List<TaskEntity>
 
-    @Query(
-        """
-        UPDATE tasks SET deleted = 1
-        WHERE recurrenceSeriesId = :seriesId AND completed = 0
-          AND dateEpochDay >= :fromEpochDay AND deleted = 0
-        """
-    )
-    suspend fun deleteFutureSeriesOccurrences(seriesId: String, fromEpochDay: Long)
+    @Query("SELECT MIN(recurrenceStoppedFromEpochDay) FROM tasks WHERE recurrenceSeriesId = :seriesId")
+    suspend fun getSeriesStoppedFrom(seriesId: String): Long?
+
+    @Query("UPDATE tasks SET recurrenceStoppedFromEpochDay = :stoppedFromEpochDay WHERE recurrenceSeriesId = :seriesId")
+    suspend fun setSeriesStoppedFrom(seriesId: String, stoppedFromEpochDay: Long?)
+
+    @Query("DELETE FROM tasks WHERE recurrenceSeriesId = :seriesId AND dateEpochDay >= :fromEpochDay AND completed = 0")
+    suspend fun deletePendingSeriesOccurrences(seriesId: String, fromEpochDay: Long)
 
     @Query("UPDATE tasks SET deleted = :deleted WHERE id = :id")
     suspend fun setDeleted(id: Long, deleted: Boolean)
@@ -98,6 +105,7 @@ interface TaskDao {
         """
         SELECT * FROM tasks
         WHERE recurrenceSeriesId IS NOT NULL AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY recurrenceSeriesId, dateEpochDay DESC, id DESC
         """
     )
@@ -111,6 +119,7 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE recurrenceSeriesId = :seriesId AND dateEpochDay >= :fromEpochDay
           AND deleted = 0
+          AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay)
         ORDER BY dateEpochDay ASC
         """
     )
@@ -128,6 +137,23 @@ interface TaskDao {
     suspend fun updateFutureSeries(
         seriesId: String,
         fromEpochDay: Long,
+        title: String,
+        recurrenceType: RecurrenceType,
+        intervalDays: Int?,
+        weekdaysMask: Int,
+        anchorEpochDay: Long
+    )
+
+    @Query(
+        """
+        UPDATE tasks SET title = :title, recurrenceType = :recurrenceType,
+            recurrenceIntervalDays = :intervalDays, recurrenceWeekdaysMask = :weekdaysMask,
+            recurrenceAnchorEpochDay = :anchorEpochDay
+        WHERE recurrenceSeriesId = :seriesId
+        """
+    )
+    suspend fun updateSeriesConfiguration(
+        seriesId: String,
         title: String,
         recurrenceType: RecurrenceType,
         intervalDays: Int?,

@@ -1,6 +1,7 @@
 package com.jarzeckil.dontforget.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 enum class RecurrenceType {
@@ -10,7 +11,10 @@ enum class RecurrenceType {
     WEEKLY
 }
 
-@Entity(tableName = "tasks")
+@Entity(
+    tableName = "tasks",
+    indices = [Index(value = ["recurrenceSeriesId", "dateEpochDay"], unique = true)]
+)
 data class TaskEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -29,7 +33,9 @@ data class TaskEntity(
     /** ISO day-of-week bit mask: bit 0 = Monday, bit 6 = Sunday. */
     val recurrenceWeekdaysMask: Int = 0,
     /** Soft deletion keeps recurring dates from being regenerated and enables Undo. */
-    val deleted: Boolean = false
+    val deleted: Boolean = false,
+    /** Inclusive date at which this recurring series was stopped, or null while active. */
+    val recurrenceStoppedFromEpochDay: Long? = null
 ) {
     fun nextOccurrence(): TaskEntity? = nextOccurrenceAfter(dateEpochDay)
 
@@ -65,6 +71,7 @@ data class TaskEntity(
     }
 
     fun occursOn(epochDay: Long): Boolean {
+        if (recurrenceStoppedFromEpochDay?.let { epochDay >= it } == true) return false
         val anchor = recurrenceAnchorEpochDay ?: dateEpochDay
         return when (recurrenceType) {
             RecurrenceType.NONE -> epochDay == dateEpochDay
