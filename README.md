@@ -1,5 +1,7 @@
 # DontForget
 
+[![CI](https://github.com/jarzeckil/dontforget/actions/workflows/ci.yml/badge.svg)](https://github.com/jarzeckil/dontforget/actions/workflows/ci.yml)
+
 DontForget is a small Android app I made because I wanted a simple **today widget** on my home screen.
 
 That was basically the whole idea.
@@ -52,14 +54,14 @@ There are no:
 - cloud sync,
 - analytics,
 - ads,
-    - cloud or remote notifications,
+- cloud or remote notifications,
 - collaboration features,
 - tags,
 - priorities,
 - calendar integrations,
 - productivity dashboards.
 
-Everything stays on the device and the app doesn't request internet access.
+Tasks are stored locally, the app has no cloud sync, and it doesn't request internet access. Android system backup behavior is described in the privacy statement.
 The optional reminder is a local Android notification and requires the system notification permission.
 
 ## Requirements
@@ -67,7 +69,7 @@ The optional reminder is a local Android notification and requires the system no
 - Android 12 / API 31 or newer.
 - A launcher with Android widget support.
 
-The app is mainly developed and tested on a Pixel running GrapheneOS.
+The primary target is a Pixel running GrapheneOS. Widget behavior can vary between launchers.
 
 ## Build
 
@@ -77,6 +79,8 @@ Open the project in Android Studio, or use the Gradle wrapper:
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
+The command-line build requires JDK 17 and an Android SDK with API 37 installed.
+
 Instrumented tests:
 
 ```sh
@@ -85,9 +89,11 @@ Instrumented tests:
 
 ## Install
 
-APK builds are available under [GitHub Releases](https://github.com/jarzeckil/dontforget/releases).
+Signed APKs are published under [GitHub Releases](https://github.com/jarzeckil/dontforget/releases). Until the first release is published, build the app from source.
 
 Download the APK and install it on an Android 12+ device.
+
+Maintainer instructions for signing and publishing a release are in [`RELEASING.md`](RELEASING.md).
 
 ## Privacy
 

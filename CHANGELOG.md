@@ -2,17 +2,19 @@
 
 All notable changes to DontForget are documented here.
 
-## [1.0.0] - 2026-08-29
+## [Unreleased]
+
+## [1.0.0] - 2026-09-05
 
 Initial public release.
 
 - Offline task management backed by Room.
-- Daily and every-X-days recurring tasks.
+- Daily, every-X-days and selected-weekday recurring tasks.
+- Overdue recurring occurrences remain visible until completed.
 - Completed-task history.
+- Swipe deletion with recovery.
 - Material You app UI and home-screen widgets.
+- Widget appearance and completed-task visibility settings.
+- Optional local end-of-day reminder.
 - No account, network access, analytics, advertising, or tracking.
-## Unreleased
-
-- Added calendar-based recurring tasks, weekly day selection and overdue occurrences.
-- Added swipe deletion with recovery, Settings, widget appearance/completion preferences and local end-of-day reminders.
-- Improved widget refresh, contrast, empty state and application navigation surfaces.
+- Improved widget refresh, contrast and empty state behavior.
