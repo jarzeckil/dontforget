@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -193,6 +194,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
         if (!granted) scope.launch { store.update { it.copy(endOfDayReminderEnabled = false) }; ReminderScheduler.schedule(context) }
     }
     var showTimePicker by remember { mutableStateOf(false) }
+    val locale = LocalLocale.current.platformLocale
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 28.dp, bottom = 32.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back_to_tasks)) }
@@ -219,7 +221,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
                 notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        ListItem(headlineContent = { Text(stringResource(R.string.reminder_time)) }, trailingContent = { Text(String.format(Locale.getDefault(), "%02d:%02d", settings.reminderMinutes / 60, settings.reminderMinutes % 60)) }, modifier = Modifier.clickable { showTimePicker = true })
+        ListItem(headlineContent = { Text(stringResource(R.string.reminder_time)) }, trailingContent = { Text(String.format(locale, "%02d:%02d", settings.reminderMinutes / 60, settings.reminderMinutes % 60)) }, modifier = Modifier.clickable { showTimePicker = true })
     }
     if (showTimePicker) {
         val picker = rememberTimePickerState(initialHour = settings.reminderMinutes / 60, initialMinute = settings.reminderMinutes % 60, is24Hour = true)
@@ -397,6 +399,7 @@ private fun relativeDateLabel(date: LocalDate, today: LocalDate) = when (date) {
 private fun TaskEditorSheet(task: TaskEntity?, defaultDate: LocalDate, onDismiss: () -> Unit, onDelete: (TaskEntity) -> Unit, onSave: (TaskEntity?, String, LocalDate, RecurrenceType, Int?, Int) -> Unit) {
     var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }; var date by remember(task?.id) { mutableStateOf(task?.let { LocalDate.ofEpochDay(it.dateEpochDay) } ?: defaultDate) }; var recurrence by remember(task?.id) { mutableStateOf(task?.recurrenceType ?: RecurrenceType.NONE) }; var intervalText by remember(task?.id) { mutableStateOf(task?.recurrenceIntervalDays?.toString().orEmpty()) }; var weekdaysMask by remember(task?.id) { mutableIntStateOf(task?.recurrenceWeekdaysMask ?: 0) }; var recurrenceExpanded by remember { mutableStateOf(false) }; var editorMenuExpanded by remember { mutableStateOf(false) }; var showDatePicker by remember { mutableStateOf(false) }; var titleError by remember { mutableStateOf(false) }; var intervalError by remember { mutableStateOf(false) }; var weekdaysError by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }; val keyboardController = LocalSoftwareKeyboardController.current; val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val locale = LocalLocale.current.platformLocale
     LaunchedEffect(Unit) {
         delay(280)
         focusRequester.requestFocus()
@@ -418,7 +421,7 @@ private fun TaskEditorSheet(task: TaskEntity?, defaultDate: LocalDate, onDismiss
                             FilterChip(
                                 selected = weekdaysMask and bit != 0,
                                 onClick = { weekdaysMask = weekdaysMask xor bit; weekdaysError = false },
-                                label = { Text(day.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()).take(2)) }
+                                label = { Text(day.getDisplayName(java.time.format.TextStyle.SHORT, locale).take(2)) }
                             )
                         }
                     }
