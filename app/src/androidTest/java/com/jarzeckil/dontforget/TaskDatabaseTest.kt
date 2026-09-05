@@ -228,7 +228,7 @@ class TaskDatabaseTest {
         repository.deleteTask(requireNotNull(database.taskDao().getById(taskId)))
         repository.synchronizeRecurrencesThrough(startDate.plusDays(2).toEpochDay())
 
-        assertTrue(database.taskDao().getTasksForDate(startDate).isEmpty())
+        assertTrue(database.taskDao().getTasksForDate(startDate.toEpochDay()).isEmpty())
         assertEquals(1, database.taskDao().getTasksForDate(startDate.plusDays(1).toEpochDay()).size)
         assertEquals(1, database.taskDao().getTasksForDate(startDate.plusDays(2).toEpochDay()).size)
         assertNull(database.taskDao().getSeriesStoppedFrom(seriesId))
