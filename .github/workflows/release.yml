@@ -74,6 +74,17 @@ jobs:
           apksigner="$(find "$ANDROID_SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
           test -x "$apksigner"
           "$apksigner" verify --verbose --print-certs "$apk"
+      - name: Enable KVM
+        run: sudo chmod a+rw /dev/kvm
+      - name: Test Android 15 widget preview and signed APK startup
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          script: |
+            ./gradlew connectedDebugAndroidTest --stacktrace
+            bash scripts/check-apk-startup.sh app/build/outputs/apk/release/app-release.apk
       - name: Rename and checksum APK
         shell: bash
         run: |
