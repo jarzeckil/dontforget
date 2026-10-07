@@ -38,6 +38,58 @@ class TaskDatabaseTest {
     }
 
     @Test
+    fun upcomingQueryIncludesAllActiveDatesButExcludesHiddenTasks() = runBlocking {
+        val dao = database.taskDao()
+        val today = LocalDate.now().toEpochDay()
+        val overdue = dao.insert(TaskEntity(title = "Overdue", dateEpochDay = today - 10))
+        val current = dao.insert(TaskEntity(title = "Today", dateEpochDay = today))
+        val future = dao.insert(TaskEntity(title = "Distant", dateEpochDay = today + 365))
+        dao.insert(TaskEntity(title = "Done", dateEpochDay = today, completed = true))
+        dao.insert(TaskEntity(title = "Deleted", dateEpochDay = today, deleted = true))
+        dao.insert(TaskEntity(title = "Stopped", dateEpochDay = today, recurrenceStoppedFromEpochDay = today))
+        assertEquals(listOf(overdue, current, future), dao.getActiveTasks().map { it.id })
+        assertEquals(listOf(overdue, current, future), dao.observeActiveTasks().first().map { it.id })
+    }
+
+    @Test
+    fun upcomingMaterializesOnlyOneNextOccurrenceAndKeepsDeletedDatesDeleted() = runBlocking {
+        val repository = TaskRepository(database)
+        val today = LocalDate.now().toEpochDay()
+        val id = repository.createTask("Daily", today, RecurrenceType.DAILY, null)
+        repository.deleteTask(requireNotNull(database.taskDao().getById(id)))
+        repository.ensureNextRecurringOccurrences()
+        repository.ensureNextRecurringOccurrences()
+        assertTrue(requireNotNull(database.taskDao().getById(id)).deleted)
+        assertEquals(listOf(today + 1), database.taskDao().getActiveTasks().map { it.dateEpochDay })
+        val next = database.taskDao().getActiveTasks().single()
+        repository.deleteTask(next)
+        repository.ensureNextRecurringOccurrences()
+        assertEquals(listOf(today + 2), database.taskDao().getActiveTasks().map { it.dateEpochDay })
+    }
+
+    @Test
+    fun upcomingDoesNotMaterializeStoppedSeries() = runBlocking {
+        val repository = TaskRepository(database)
+        val today = LocalDate.now().toEpochDay()
+        val id = repository.createTask("Daily", today, RecurrenceType.DAILY, null)
+        val task = requireNotNull(database.taskDao().getById(id))
+        repository.deleteFutureSeriesOccurrences(requireNotNull(task.recurrenceSeriesId), today)
+        repository.ensureNextRecurringOccurrences()
+        assertEquals(emptyList<TaskEntity>(), database.taskDao().getActiveTasks())
+    }
+
+    @Test
+    fun earlyCompletionKeepsScheduledDateAndUndoRestoresUpcomingTask() = runBlocking {
+        val repository = TaskRepository(database)
+        val scheduled = LocalDate.now().plusDays(14).toEpochDay()
+        val id = repository.createTask("Every week", scheduled, RecurrenceType.EVERY_X_DAYS, 7)
+        repository.completeTask(id)
+        assertEquals(listOf(scheduled + 7), database.taskDao().getActiveTasks().map { it.dateEpochDay })
+        repository.uncompleteTask(id)
+        assertEquals(listOf(scheduled), database.taskDao().getActiveTasks().map { it.dateEpochDay })
+    }
+
+    @Test
     fun completionIsStoredAndRecurringNextOccurrenceIsCreated() = runBlocking {
         val repository = TaskRepository(database)
         val date = LocalDate.of(2026, 8, 27)

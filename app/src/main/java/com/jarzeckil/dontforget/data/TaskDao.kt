@@ -9,6 +9,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
+    @Query("SELECT * FROM tasks WHERE completed = 0 AND deleted = 0 AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay) ORDER BY dateEpochDay ASC, createdAt ASC, id ASC")
+    fun observeActiveTasks(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE completed = 0 AND deleted = 0 AND (recurrenceStoppedFromEpochDay IS NULL OR dateEpochDay < recurrenceStoppedFromEpochDay) ORDER BY dateEpochDay ASC, createdAt ASC, id ASC")
+    suspend fun getActiveTasks(): List<TaskEntity>
+
     @Query(
         """
         SELECT * FROM tasks

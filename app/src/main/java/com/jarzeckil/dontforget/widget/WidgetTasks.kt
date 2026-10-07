@@ -2,6 +2,36 @@ package com.jarzeckil.dontforget.widget
 
 import com.jarzeckil.dontforget.data.TaskEntity
 
+/** Apply the future cap after collapsing series so daily tasks cannot crowd it out. */
+internal fun tasksForUpcomingWidget(
+    tasks: List<TaskEntity>,
+    todayEpochDay: Long,
+    transientCompletedTasks: List<TaskEntity> = emptyList()
+): List<TaskEntity> {
+    val order = compareBy<TaskEntity> { it.dateEpochDay }.thenBy { it.createdAt }.thenBy { it.id }
+    val pendingIds = transientCompletedTasks.map { it.id }.toSet()
+    val candidates = tasks.filter {
+        !it.completed && !it.deleted && it.id !in pendingIds &&
+            (it.recurrenceStoppedFromEpochDay?.let { stop -> it.dateEpochDay < stop } ?: true)
+    } + transientCompletedTasks
+    val seenSeries = HashSet<String>()
+    val nearestOccurrences = candidates.sortedWith(order).filter { task ->
+        task.recurrenceSeriesId?.let(seenSeries::add) ?: true
+    }
+    val current = nearestOccurrences.filter { it.dateEpochDay <= todayEpochDay }
+    // Retain feedback rows in their place until the short removal delay ends.
+    val future = nearestOccurrences.filter { it.dateEpochDay > todayEpochDay }.take(10)
+    return current + future
+}
+
+/** Null denotes the single Overdue section; other keys are scheduled epoch days. */
+internal fun upcomingWidgetSections(
+    tasks: List<TaskEntity>,
+    todayEpochDay: Long
+): Map<Long?, List<TaskEntity>> = tasks.groupBy {
+    it.dateEpochDay.takeIf { day -> day >= todayEpochDay }
+}
+
 internal fun activeTasksForWidget(tasks: List<TaskEntity>): List<TaskEntity> =
     tasks.filterNot(TaskEntity::completed)
 

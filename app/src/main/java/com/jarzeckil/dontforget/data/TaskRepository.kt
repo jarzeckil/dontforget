@@ -197,4 +197,21 @@ class TaskRepository(private val database: DontForgetDatabase) {
                 }
         }
     }
+
+    /** Keep one actionable occurrence even when the latest scheduled date was deleted. */
+    suspend fun ensureNextRecurringOccurrences() {
+        database.withTransaction {
+            val activeSeries = taskDao.getActiveTasks().mapNotNull { it.recurrenceSeriesId }.toSet()
+            taskDao.getRecurringTasks().groupBy { it.recurrenceSeriesId }.forEach { (seriesId, occurrences) ->
+                if (seriesId == null || seriesId in activeSeries) return@forEach
+                val latest = occurrences.maxByOrNull { it.dateEpochDay } ?: return@forEach
+                val next = latest.nextOccurrence() ?: return@forEach
+                val stop = taskDao.getSeriesStoppedFrom(seriesId)
+                if (stop != null && next.dateEpochDay >= stop) return@forEach
+                if (taskDao.countSeriesOccurrence(seriesId, next.dateEpochDay) == 0) {
+                    taskDao.insert(next.copy(recurrenceStoppedFromEpochDay = stop))
+                }
+            }
+        }
+    }
 }
