@@ -10,6 +10,22 @@ local-only additions supersede the earlier non-goals for settings and
 notifications; accounts, cloud sync, analytics, advertising and network access
 remain out of scope.
 
+## Upcoming widget revision
+
+The agreed Upcoming widget extends the Today-only rules below. Add one separate,
+resizable rectangular widget with a scrollable list grouped into Overdue, Today,
+and non-empty future date sections (Tomorrow, then localized weekday/date).
+Show all active overdue/today tasks and the nearest 10 future tasks, with no date
+horizon. Keep only the oldest unfinished occurrence of each recurring series,
+including across sections. Order tasks by date, creation time, then ID.
+
+Tapping a whole row completes that occurrence, even before its scheduled date.
+Briefly show completion feedback, then remove it and fill the available place.
+Upcoming always hides completed tasks regardless of the Today widget preference.
+Undo remains in the app; early completion preserves the original recurrence
+schedule. The header opens Plan; + opens creation with today's date. Reuse the
+existing task model, local storage, dynamic colors, and widget appearance.
+
 ## 1. Product Overview
 
 Build a minimal, privacy-focused Android todo application called **DontForget**.
