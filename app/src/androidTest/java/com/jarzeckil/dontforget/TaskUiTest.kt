@@ -34,16 +34,23 @@ class TaskUiTest {
 
     @Test
     fun upcomingWidgetIntentOpensPlanWhenAppIsAlreadyRunning() {
-        composeRule.runOnUiThread {
-            val activity = composeRule.activity
-            activity.startActivity(Intent(activity, MainActivity::class.java).apply {
-                action = ACTION_OPEN_PLAN
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            })
+        val activity = composeRule.activity
+        val launchIntent = Intent(activity.intent)
+        try {
+            composeRule.runOnUiThread {
+                activity.startActivity(Intent(activity, MainActivity::class.java).apply {
+                    action = ACTION_OPEN_PLAN
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                })
+            }
+            composeRule.waitUntil(timeoutMillis = 5000) {
+                composeRule.onAllNodesWithText("Everything coming up").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(2, composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes().size)
+        } finally {
+            // ActivityScenario identifies its activity by the original launch Intent.
+            // MainActivity.setIntent(newIntent) changes that identity on warm navigation.
+            composeRule.runOnUiThread { activity.intent = launchIntent }
         }
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("Everything coming up").fetchSemanticsNodes().isNotEmpty()
-        }
-        assertEquals(2, composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes().size)
     }
 }
