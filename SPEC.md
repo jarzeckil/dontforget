@@ -23,8 +23,12 @@ Tapping a whole row completes that occurrence, even before its scheduled date.
 Briefly show completion feedback, then remove it and fill the available place.
 Upcoming always hides completed tasks regardless of the Today widget preference.
 Undo remains in the app; early completion preserves the original recurrence
-schedule. The header opens Plan; + opens creation with today's date. Reuse the
-existing task model, local storage, dynamic colors, and widget appearance.
+schedule. Section headers and the background open Plan; + opens creation with
+today's date. There is no standalone Upcoming title or decorative dash/dot
+separator: the list starts with its first date section, with a small circular +
+beside that section (top-right when empty). Use abbreviated localized weekdays
+and months for future dates, adding the year only when it differs from today.
+Reuse the existing task model, local storage, dynamic colors, and widget appearance.
 
 ## 1. Product Overview
 

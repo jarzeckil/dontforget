@@ -16,31 +16,24 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/upcoming"
+            android:text="@string/today"
             android:textColor="#FFF1EE"
-            android:textSize="18sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <FrameLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp">
-
-            <ImageView
-                android:layout_width="58dp"
-                android:layout_height="58dp"
-                android:layout_gravity="center"
-                android:src="@drawable/widget_plus_halo"
-                android:tint="#FFFF696D" />
+            android:layout_width="40dp"
+            android:layout_height="40dp">
 
             <TextView
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:layout_gravity="center"
                 android:background="@drawable/widget_preview_circle"
                 android:gravity="center"
                 android:text="+"
                 android:textColor="#07313A"
-                android:textSize="20sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
         </FrameLayout>
     </LinearLayout>
@@ -49,16 +42,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="8dp"
         android:orientation="vertical">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:drawablePadding="8dp"
-            android:text="@string/today"
-            android:textColor="#FFF1EE"
-            android:textSize="16sp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -74,7 +58,8 @@
             android:layout_marginTop="8dp"
             android:text="@string/tomorrow"
             android:textColor="#FFF1EE"
-            android:textSize="16sp" />
+            android:textSize="12sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"

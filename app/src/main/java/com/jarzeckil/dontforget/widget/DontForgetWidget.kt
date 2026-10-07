@@ -73,7 +73,7 @@ private fun upcomingSectionTitle(context: Context, day: Long?, today: Long): Str
     today + 1 -> context.getString(R.string.tomorrow)
     else -> {
         val date = LocalDate.ofEpochDay(day)
-        val pattern = if (date.year == LocalDate.ofEpochDay(today).year) "EEEE, d MMMM" else "EEEE, d MMMM yyyy"
+        val pattern = if (date.year == LocalDate.ofEpochDay(today).year) "EEE, d MMM" else "EEE, d MMM yyyy"
         date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
     }
 }
@@ -385,69 +385,79 @@ private fun WidgetContent(
                     .clickable(actionStartActivity(openAppIntent)),
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Vertical.CenterVertically
-            ) {
-                Text(
-                    text = context.getString(if (upcoming) R.string.upcoming else R.string.today),
-                    modifier = GlanceModifier.defaultWeight(),
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = metrics.titleFontSize,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-                Box(
-                    modifier = GlanceModifier
-                        // Keep the touch target generous while making the visual button smaller.
-                        .size(metrics.addTouchSize)
-                        .clickable(actionStartActivity(addIntent)),
-                    contentAlignment = Alignment.Center
+            if (!upcoming) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Vertical.CenterVertically
                 ) {
-                    Image(
-                        provider = ImageProvider(R.drawable.widget_plus_halo),
-                        contentDescription = null,
-                        modifier = GlanceModifier.size(metrics.addHaloSize),
-                        contentScale = ContentScale.FillBounds,
-                        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
+                    Text(
+                        text = context.getString(R.string.today),
+                        modifier = GlanceModifier.defaultWeight(),
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurface,
+                            fontSize = metrics.titleFontSize,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                     Box(
                         modifier = GlanceModifier
-                            .size(metrics.addContainerSize)
-                            .background(GlanceTheme.colors.primaryContainer)
-                            .cornerRadius((metrics.addContainerSize.value / 2f).dp),
+                            // Keep the touch target generous while making the visual button smaller.
+                            .size(metrics.addTouchSize)
+                            .clickable(actionStartActivity(addIntent)),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            provider = ImageProvider(R.drawable.ic_add),
-                            contentDescription = context.getString(R.string.add_task),
-                            modifier = GlanceModifier.size(metrics.addIconSize),
-                            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
+                            provider = ImageProvider(R.drawable.widget_plus_halo),
+                            contentDescription = null,
+                            modifier = GlanceModifier.size(metrics.addHaloSize),
+                            contentScale = ContentScale.FillBounds,
+                            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
                         )
+                        Box(
+                            modifier = GlanceModifier
+                                .size(metrics.addContainerSize)
+                                .background(GlanceTheme.colors.primaryContainer)
+                                .cornerRadius((metrics.addContainerSize.value / 2f).dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                provider = ImageProvider(R.drawable.ic_add),
+                                contentDescription = context.getString(R.string.add_task),
+                                modifier = GlanceModifier.size(metrics.addIconSize),
+                                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
+                            )
+                        }
                     }
                 }
-            }
-            Row(
-                modifier = GlanceModifier.padding(
-                    top = metrics.accentTopPadding,
-                    bottom = metrics.accentBottomPadding
-                ),
-                verticalAlignment = Alignment.Vertical.CenterVertically
-            ) {
-                Box(
-                    GlanceModifier
-                        .size(metrics.accentDashWidth, metrics.accentDashHeight)
-                        .background(GlanceTheme.colors.primary)
-                        .cornerRadius(8.dp)
-                ) {}
-                Spacer(GlanceModifier.width(metrics.accentGap))
-                Box(
-                    GlanceModifier
-                        .size(metrics.accentDotSize)
-                        .background(GlanceTheme.colors.primary)
-                        .cornerRadius(8.dp)
-                ) {}
+                Row(
+                    modifier = GlanceModifier.padding(
+                        top = metrics.accentTopPadding,
+                        bottom = metrics.accentBottomPadding
+                    ),
+                    verticalAlignment = Alignment.Vertical.CenterVertically
+                ) {
+                    Box(
+                        GlanceModifier
+                            .size(metrics.accentDashWidth, metrics.accentDashHeight)
+                            .background(GlanceTheme.colors.primary)
+                            .cornerRadius(8.dp)
+                    ) {}
+                    Spacer(GlanceModifier.width(metrics.accentGap))
+                    Box(
+                        GlanceModifier
+                            .size(metrics.accentDotSize)
+                            .background(GlanceTheme.colors.primary)
+                            .cornerRadius(8.dp)
+                    ) {}
+                }
+            } else if (tasks.isEmpty()) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Vertical.CenterVertically
+                ) {
+                    Spacer(GlanceModifier.defaultWeight())
+                    CompactWidgetAddButton(context, addIntent)
+                }
             }
 
             if (tasks.isEmpty()) {
@@ -469,17 +479,26 @@ private fun WidgetContent(
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
                     if (upcoming) {
-                        upcomingWidgetSections(tasks, todayEpochDay).forEach { (day, sectionTasks) ->
+                        upcomingWidgetSections(tasks, todayEpochDay).entries.forEachIndexed { index, (day, sectionTasks) ->
                             item(itemId = upcomingSectionId(day)) {
-                                Text(
-                                    text = upcomingSectionTitle(context, day, todayEpochDay),
-                                    modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-                                    style = TextStyle(
-                                        color = GlanceTheme.colors.onSurfaceVariant,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                Row(
+                                    modifier = GlanceModifier.fillMaxWidth()
+                                        .padding(top = if (index == 0) 0.dp else 8.dp, bottom = 4.dp)
+                                        .clickable(actionStartActivity(openAppIntent)),
+                                    verticalAlignment = Alignment.Vertical.CenterVertically
+                                ) {
+                                    Text(
+                                        text = upcomingSectionTitle(context, day, todayEpochDay),
+                                        modifier = GlanceModifier.defaultWeight(),
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            color = GlanceTheme.colors.onSurfaceVariant,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     )
-                                )
+                                    if (index == 0) CompactWidgetAddButton(context, addIntent)
+                                }
                             }
                             items(items = sectionTasks, itemId = { it.id }) { task ->
                                 WidgetTaskRow(
@@ -505,6 +524,28 @@ private fun WidgetContent(
             }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactWidgetAddButton(context: Context, addIntent: Intent) {
+    Box(
+        modifier = GlanceModifier.size(40.dp).clickable(actionStartActivity(addIntent)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = GlanceModifier.size(26.dp)
+                .background(GlanceTheme.colors.primaryContainer)
+                .cornerRadius(13.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_add),
+                contentDescription = context.getString(R.string.add_task),
+                modifier = GlanceModifier.size(18.dp),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
+            )
         }
     }
 }
