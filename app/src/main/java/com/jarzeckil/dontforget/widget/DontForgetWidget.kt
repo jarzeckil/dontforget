@@ -470,8 +470,7 @@ private fun WidgetContent(
                 ) {
                     if (upcoming) {
                         upcomingWidgetSections(tasks, todayEpochDay).forEach { (day, sectionTasks) ->
-                            // Negative header IDs cannot collide with Room's positive task IDs.
-                            item(itemId = if (day == null) Long.MIN_VALUE else Long.MIN_VALUE + 1 + day) {
+                            item(itemId = upcomingSectionId(day)) {
                                 Text(
                                     text = upcomingSectionTitle(context, day, todayEpochDay),
                                     modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),

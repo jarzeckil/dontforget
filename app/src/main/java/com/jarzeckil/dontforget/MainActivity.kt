@@ -3,6 +3,7 @@ package com.jarzeckil.dontforget
 import android.os.Build
 import android.os.Bundle
 import android.content.Intent
+import android.util.Log
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import androidx.activity.ComponentActivity
@@ -20,6 +21,7 @@ import com.jarzeckil.dontforget.widget.WidgetDateChangeReceiver
 import com.jarzeckil.dontforget.reminder.ReminderScheduler
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 const val ACTION_ADD_TASK = "com.jarzeckil.dontforget.action.ADD_TASK"
 const val ACTION_OPEN_PLAN = "com.jarzeckil.dontforget.action.OPEN_PLAN"
@@ -70,18 +72,25 @@ class MainActivity : ComponentActivity() {
     private fun publishWidgetPreview() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         lifecycleScope.launch {
-            GlanceAppWidgetManager(this@MainActivity).setWidgetPreviews(
+            val manager = GlanceAppWidgetManager(this@MainActivity)
+            val receivers = listOf(
                 DontForgetWidgetReceiver::class,
-                intSetOf(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
-            )
-            GlanceAppWidgetManager(this@MainActivity).setWidgetPreviews(
                 DontForgetSquareWidgetReceiver::class,
-                intSetOf(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+                DontForgetUpcomingWidgetReceiver::class
             )
-            GlanceAppWidgetManager(this@MainActivity).setWidgetPreviews(
-                DontForgetUpcomingWidgetReceiver::class,
-                intSetOf(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
-            )
+            receivers.forEach { receiver ->
+                try {
+                    manager.setWidgetPreviews(
+                        receiver,
+                        intSetOf(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    // Picker previews are optional and must never prevent opening tasks.
+                    Log.e("DontForget", "Could not publish widget preview for ${receiver.simpleName}", failure)
+                }
+            }
         }
     }
 }

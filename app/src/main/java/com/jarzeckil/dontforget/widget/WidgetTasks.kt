@@ -2,6 +2,10 @@ package com.jarzeckil.dontforget.widget
 
 import com.jarzeckil.dontforget.data.TaskEntity
 
+/** Stay above Glance's reserved ID range and separate from positive Room task IDs. */
+internal fun upcomingSectionId(day: Long?): Long =
+    if (day == null) -1L else -1_000_000_000_000L + day
+
 /** Apply the future cap after collapsing series so daily tasks cannot crowd it out. */
 internal fun tasksForUpcomingWidget(
     tasks: List<TaskEntity>,

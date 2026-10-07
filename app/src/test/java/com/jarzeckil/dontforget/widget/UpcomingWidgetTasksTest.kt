@@ -2,6 +2,8 @@ package com.jarzeckil.dontforget.widget
 
 import com.jarzeckil.dontforget.data.TaskEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import java.time.LocalDate
 import org.junit.Test
 
 class UpcomingWidgetTasksTest {
@@ -10,6 +12,14 @@ class UpcomingWidgetTasksTest {
         id = id, title = "Task $id", dateEpochDay = day, createdAt = id,
         recurrenceSeriesId = series
     )
+
+    @Test
+    fun headerIdsAvoidGlanceReservedRangeAcrossSupportedDates() {
+        val ids = listOf(null, LocalDate.MIN.toEpochDay(), 0L, today, today + 1, LocalDate.MAX.toEpochDay())
+            .map(::upcomingSectionId)
+        assertEquals(ids.size, ids.toSet().size)
+        assertTrue(ids.all { it > -(1L shl 62) && it < 0L })
+    }
 
     @Test
     fun crowdedTodayAndOverdueDoNotConsumeFuturePlaces() {
