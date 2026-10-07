@@ -1,6 +1,11 @@
 <resources>
     <string name="app_name">DontForget</string>
     <string name="today">Today</string>
+    <string name="upcoming">Upcoming</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="widget_upcoming_label">Upcoming (resizable)</string>
+    <string name="widget_upcoming_description">Overdue, today’s tasks and the next 10 upcoming tasks</string>
+    <string name="widget_upcoming_all_clear">Nothing coming up</string>
     <string name="completed">Completed</string>
     <string name="plan">Plan</string>
     <string name="plan_supporting">Everything coming up</string>
@@ -63,7 +68,7 @@
     <string name="settings">Settings</string>
     <string name="open_settings">Open settings</string>
     <string name="show_completed_in_widget">Keep completed tasks on widget</string>
-    <string name="show_completed_in_widget_supporting">Completed tasks move to the bottom and are crossed out.</string>
+    <string name="show_completed_in_widget_supporting">Completed tasks move to the bottom of Today widgets and are crossed out. Upcoming always hides them.</string>
     <string name="dynamic_app_background">Use dynamic app background</string>
     <string name="dynamic_app_background_supporting">Turn off to use a neutral app surface behind dynamic task cards. The widget keeps its dynamic appearance.</string>
     <string name="end_of_day_reminder">End-of-day reminder</string>

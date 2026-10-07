@@ -32,6 +32,12 @@ The app itself is mostly there to manage what appears in the widget.
 ## What it does
 
 - Shows today’s tasks in a Material You home-screen widget.
+- Adds a separate resizable **Upcoming** widget: overdue tasks, today, and the next
+  10 future tasks grouped by date, with a scrollable list and no date horizon.
+- Upcoming shows only the oldest unfinished occurrence of each recurring series.
+  Tap a row to finish it early without shifting its schedule; undo in Completed.
+  Its header opens Plan and + creates a task for today. Completed tasks always
+  disappear from Upcoming, regardless of the Today widget setting.
 - Lets you complete tasks directly from the widget.
 - Lets you quickly add tasks from the app or widget.
 - Supports tasks assigned to specific days.

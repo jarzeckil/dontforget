@@ -1,5 +1,6 @@
 package com.jarzeckil.dontforget
 
+import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,5 +30,20 @@ class TaskUiTest {
 
         assertEquals(1, composeRule.onAllNodesWithText("New task").fetchSemanticsNodes().size)
         assertEquals(1, composeRule.onAllNodesWithText("Task title").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun upcomingWidgetIntentOpensPlanWhenAppIsAlreadyRunning() {
+        composeRule.runOnUiThread {
+            val activity = composeRule.activity
+            activity.startActivity(Intent(activity, MainActivity::class.java).apply {
+                action = ACTION_OPEN_PLAN
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            })
+        }
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Everything coming up").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(2, composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes().size)
     }
 }

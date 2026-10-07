@@ -47,23 +47,36 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.jarzeckil.dontforget.ACTION_ADD_TASK
+import com.jarzeckil.dontforget.ACTION_OPEN_PLAN
 import com.jarzeckil.dontforget.MainActivity
 import com.jarzeckil.dontforget.R
 import com.jarzeckil.dontforget.data.DontForgetDatabase
 import com.jarzeckil.dontforget.data.TaskEntity
 import com.jarzeckil.dontforget.data.TaskRepository
 import com.jarzeckil.dontforget.data.SettingsStore
-import com.jarzeckil.dontforget.data.AppSettings
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
+val AllowUncompleteKey = ActionParameters.Key<Boolean>("allow_uncomplete")
 
 private const val WIDGET_DIVIDER_FRACTION = 0.72f
+
+private fun upcomingSectionTitle(context: Context, day: Long?, today: Long): String = when (day) {
+    null -> context.getString(R.string.overdue)
+    today -> context.getString(R.string.today)
+    today + 1 -> context.getString(R.string.tomorrow)
+    else -> {
+        val date = LocalDate.ofEpochDay(day)
+        val pattern = if (date.year == LocalDate.ofEpochDay(today).year) "EEEE, d MMMM" else "EEEE, d MMMM yyyy"
+        date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+    }
+}
 
 internal fun isCompactWidget(size: DpSize): Boolean =
     size.width < 180.dp || size.height < 180.dp
@@ -85,7 +98,8 @@ internal fun widgetLayoutSize(size: DpSize, forceSquare: Boolean): DpSize =
 internal fun usesTargetSquareProportions(side: Dp): Boolean = side >= 180.dp
 
 abstract class BaseDontForgetWidget(
-    private val forceSquare: Boolean
+    private val forceSquare: Boolean,
+    private val upcoming: Boolean = false
 ) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
     override val previewSizeMode = if (forceSquare) {
@@ -96,20 +110,24 @@ abstract class BaseDontForgetWidget(
 
     override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
         val database = DontForgetDatabase.getInstance(context)
-        TaskRepository(database).synchronizeRecurrencesThrough(LocalDate.now().toEpochDay())
+        val repository = TaskRepository(database)
+        repository.synchronizeRecurrencesThrough(LocalDate.now().toEpochDay())
+        if (upcoming) repository.ensureNextRecurringOccurrences()
         val taskDao = database.taskDao()
         val settingsStore = SettingsStore(context)
         val initialSettings = settingsStore.settings.first()
         val dateEpochDay = LocalDate.now().toEpochDay()
         val initialTasks = withContext(Dispatchers.IO) {
-            taskDao.getTasksForDate(dateEpochDay)
+            if (upcoming) taskDao.getActiveTasks() else taskDao.getTasksForDate(dateEpochDay)
         }
         val tasksFlow = combine(
-            taskDao.observeTasksForDate(dateEpochDay),
+            if (upcoming) taskDao.observeActiveTasks() else taskDao.observeTasksForDate(dateEpochDay),
             WidgetTransientCompletion.tasks,
             settingsStore.settings
         ) { allTasks, transientCompletedTasks, settings ->
-            tasksForWidget(
+            if (upcoming) {
+                tasksForUpcomingWidget(allTasks, dateEpochDay, transientCompletedTasks)
+            } else tasksForWidget(
                 activeTasks = allTasks,
                 transientCompletedTasks = transientCompletedTasks.filter {
                     it.dateEpochDay == dateEpochDay
@@ -117,7 +135,9 @@ abstract class BaseDontForgetWidget(
                 showCompleted = settings.showCompletedInWidget
             )
         }
-        val initialWidgetTasks = tasksForWidget(
+        val initialWidgetTasks = if (upcoming) {
+            tasksForUpcomingWidget(initialTasks, dateEpochDay, WidgetTransientCompletion.tasks.value)
+        } else tasksForWidget(
             activeTasks = initialTasks,
             transientCompletedTasks = WidgetTransientCompletion.tasks.value.filter {
                 it.dateEpochDay == dateEpochDay
@@ -127,8 +147,10 @@ abstract class BaseDontForgetWidget(
 
         provideContent {
             val tasks by tasksFlow.collectAsState(initial = initialWidgetTasks)
-            val settings by settingsStore.settings.collectAsState(initial = initialSettings)
-            WidgetContent(tasks = tasks, context = context, forceSquare = forceSquare, settings = settings)
+            WidgetContent(
+                tasks = tasks, context = context, forceSquare = forceSquare,
+                upcoming = upcoming, todayEpochDay = dateEpochDay
+            )
         }
     }
 
@@ -139,7 +161,7 @@ abstract class BaseDontForgetWidget(
                     TaskEntity(
                         id = 1,
                         title = context.getString(R.string.widget_preview_task),
-                        dateEpochDay = LocalDate.now().toEpochDay()
+                        dateEpochDay = LocalDate.now().toEpochDay() - if (upcoming) 1 else 0
                     ),
                     TaskEntity(
                         id = 2,
@@ -149,12 +171,12 @@ abstract class BaseDontForgetWidget(
                     TaskEntity(
                         id = 3,
                         title = context.getString(R.string.widget_preview_task_three),
-                        dateEpochDay = LocalDate.now().toEpochDay()
+                        dateEpochDay = LocalDate.now().toEpochDay() + if (upcoming) 1 else 0
                     )
                 ),
                 context = context,
                 forceSquare = forceSquare,
-                settings = AppSettings()
+                upcoming = upcoming
             )
         }
     }
@@ -163,6 +185,12 @@ abstract class BaseDontForgetWidget(
 class DontForgetWidget : BaseDontForgetWidget(forceSquare = false)
 
 class DontForgetSquareWidget : BaseDontForgetWidget(forceSquare = true)
+
+class DontForgetUpcomingWidget : BaseDontForgetWidget(forceSquare = false, upcoming = true)
+
+class DontForgetUpcomingWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = DontForgetUpcomingWidget()
+}
 
 class DontForgetWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = DontForgetWidget()
@@ -185,7 +213,7 @@ class ToggleTaskAction : ActionCallback {
         } ?: return
         val settings = SettingsStore(context).settings.first()
         if (task.completed) {
-            if (settings.showCompletedInWidget) {
+            if (settings.showCompletedInWidget && parameters[AllowUncompleteKey] != false) {
                 withContext(Dispatchers.IO) { TaskRepository(DontForgetDatabase.getInstance(context)).uncompleteTask(taskId) }
                 refreshDontForgetWidgets(context, firstGlanceId = glanceId)
             }
@@ -299,7 +327,13 @@ private fun squareTaskViewportHeight(metrics: WidgetMetrics): Dp {
 }
 
 @Composable
-private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare: Boolean, settings: AppSettings) {
+private fun WidgetContent(
+    tasks: List<TaskEntity>,
+    context: Context,
+    forceSquare: Boolean,
+    upcoming: Boolean = false,
+    todayEpochDay: Long = LocalDate.now().toEpochDay()
+) {
     val size = LocalSize.current
     val layoutSize = widgetLayoutSize(size, forceSquare)
     val compact = isCompactWidget(layoutSize)
@@ -311,6 +345,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
     }
     val dividerWidth = widgetDividerWidth(layoutSize.width)
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
+        if (upcoming) action = ACTION_OPEN_PLAN
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     val addIntent = Intent(context, MainActivity::class.java).apply {
@@ -355,7 +390,7 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 Text(
-                    text = context.getString(R.string.today),
+                    text = context.getString(if (upcoming) R.string.upcoming else R.string.today),
                     modifier = GlanceModifier.defaultWeight(),
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
@@ -419,7 +454,8 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                 EmptyWidgetState(
                     modifier = GlanceModifier.defaultWeight(),
                     metrics = metrics,
-                    context = context
+                    context = context,
+                    upcoming = upcoming
                 )
             } else {
                 LazyColumn(
@@ -432,7 +468,32 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
                     },
                     horizontalAlignment = Alignment.Horizontal.Start
                 ) {
-                    items(items = tasks, itemId = { it.id }) { task ->
+                    if (upcoming) {
+                        upcomingWidgetSections(tasks, todayEpochDay).forEach { (day, sectionTasks) ->
+                            // Negative header IDs cannot collide with Room's positive task IDs.
+                            item(itemId = if (day == null) Long.MIN_VALUE else Long.MIN_VALUE + 1 + day) {
+                                Text(
+                                    text = upcomingSectionTitle(context, day, todayEpochDay),
+                                    modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                                    style = TextStyle(
+                                        color = GlanceTheme.colors.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                            items(items = sectionTasks, itemId = { it.id }) { task ->
+                                WidgetTaskRow(
+                                    task = task,
+                                    metrics = metrics,
+                                    dividerWidth = dividerWidth,
+                                    showDivider = task.id != sectionTasks.last().id,
+                                    useCard = false,
+                                    allowUncomplete = false
+                                )
+                            }
+                        }
+                    } else items(items = tasks, itemId = { it.id }) { task ->
                             WidgetTaskRow(
                                 task = task,
                                 metrics = metrics,
@@ -453,7 +514,8 @@ private fun WidgetContent(tasks: List<TaskEntity>, context: Context, forceSquare
 private fun EmptyWidgetState(
     modifier: GlanceModifier,
     metrics: WidgetMetrics,
-    context: Context
+    context: Context,
+    upcoming: Boolean = false
 ) {
     Column(
         modifier = modifier
@@ -477,7 +539,7 @@ private fun EmptyWidgetState(
         }
         Spacer(GlanceModifier.height(metrics.emptySpacer))
         Text(
-            text = context.getString(R.string.widget_all_clear),
+            text = context.getString(if (upcoming) R.string.widget_upcoming_all_clear else R.string.widget_all_clear),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurface,
                 fontSize = metrics.emptyTitleFontSize,
@@ -501,14 +563,15 @@ private fun WidgetTaskRow(
     metrics: WidgetMetrics,
     dividerWidth: Dp,
     showDivider: Boolean,
-    useCard: Boolean
+    useCard: Boolean,
+    allowUncomplete: Boolean = true
 ) {
     val rowModifier = GlanceModifier
         .fillMaxWidth()
         .padding(vertical = metrics.taskVerticalPadding)
         .clickable(
             actionRunCallback<ToggleTaskAction>(
-                parameters = actionParametersOf(TaskIdKey.to(task.id))
+                parameters = actionParametersOf(TaskIdKey.to(task.id), AllowUncompleteKey.to(allowUncomplete))
             )
         )
     Column(modifier = GlanceModifier.fillMaxWidth()) {

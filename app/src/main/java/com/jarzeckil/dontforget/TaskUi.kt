@@ -72,7 +72,13 @@ private val fullDateFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatSt
 private val mediumDateFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
 
 @Composable
-fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpenAddTaskConsumed: () -> Unit = {}) {
+fun DontForgetApp(
+    viewModel: TaskViewModel,
+    openAddTask: Boolean = false,
+    onOpenAddTaskConsumed: () -> Unit = {},
+    openPlan: Boolean = false,
+    onOpenPlanConsumed: () -> Unit = {}
+) {
     val todayTasks by viewModel.todayTasks.collectAsStateWithLifecycle()
     val planTasks by viewModel.planTasks.collectAsStateWithLifecycle()
     val completedTasks by viewModel.completedTasks.collectAsStateWithLifecycle()
@@ -90,6 +96,15 @@ fun DontForgetApp(viewModel: TaskViewModel, openAddTask: Boolean = false, onOpen
     val seriesDeletedMessage = stringResource(R.string.series_deleted)
     val selectedTask = remember(selectedTaskId, todayTasks, planTasks, completedTasks) { (todayTasks + planTasks + completedTasks).firstOrNull { it.id == selectedTaskId } }
     LaunchedEffect(openAddTask) { if (openAddTask) { selectedTaskId = null; showSheet = true; onOpenAddTaskConsumed() } }
+    LaunchedEffect(openPlan) {
+        if (openPlan) {
+            destination = AppDestination.PLAN
+            showSettings = false
+            showSheet = false
+            selectedTaskId = null
+            onOpenPlanConsumed()
+        }
+    }
     BackHandler(enabled = showSheet) { showSheet = false; selectedTaskId = null }
     fun addTask() { selectedTaskId = null; showSheet = true }
     fun editTask(task: TaskEntity) { selectedTaskId = task.id; showSheet = true }

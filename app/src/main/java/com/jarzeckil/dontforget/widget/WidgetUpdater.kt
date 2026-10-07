@@ -18,7 +18,8 @@ suspend fun refreshDontForgetWidgets(
     val manager = GlanceAppWidgetManager(context)
     val widgetVariants = listOf(
         DontForgetWidget() to DontForgetWidget::class.java,
-        DontForgetSquareWidget() to DontForgetSquareWidget::class.java
+        DontForgetSquareWidget() to DontForgetSquareWidget::class.java,
+        DontForgetUpcomingWidget() to DontForgetUpcomingWidget::class.java
     )
 
     widgetVariants.forEach { (widget, widgetClass) ->
