@@ -10,24 +10,26 @@ local-only additions supersede the earlier non-goals for settings and
 notifications; accounts, cloud sync, analytics, advertising and network access
 remain out of scope.
 
-## Upcoming widget revision
+## Plan widget revision
 
-The agreed Upcoming widget extends the Today-only rules below. Add one separate,
-resizable rectangular widget with a scrollable list grouped into Overdue, Today,
-and non-empty future date sections (Tomorrow, then localized weekday/date).
+The agreed Plan widget (called "upcoming" in code) extends the Today-only rules
+below. Add one separate, resizable rectangular widget with a scrollable list
+grouped into Overdue, Today, and non-empty future date sections (Tomorrow, then
+localized weekday/date).
 Show all active overdue/today tasks and the nearest 10 future tasks, with no date
 horizon. Keep only the oldest unfinished occurrence of each recurring series,
 including across sections. Order tasks by date, creation time, then ID.
 
 Tapping a whole row completes that occurrence, even before its scheduled date.
 Briefly show completion feedback, then remove it and fill the available place.
-Upcoming always hides completed tasks regardless of the Today widget preference.
+Plan always hides completed tasks regardless of the Today widget preference.
 Undo remains in the app; early completion preserves the original recurrence
 schedule. Section headers and the background open Plan; + opens creation with
-today's date. There is no standalone Upcoming title or decorative dash/dot
-separator: the list starts with its first date section, with a small circular +
-beside that section (top-right when empty). Use abbreviated localized weekdays
-and months for future dates, adding the year only when it differs from today.
+today's date. The header mirrors the Today widget: a "Plan" title at the Today
+title size, the same haloed + action and the same decorative dash/dot separator,
+followed by the date sections; the + stays in the header when the list is empty.
+Use abbreviated localized weekdays and months for future dates, adding the year
+only when it differs from today.
 Reuse the existing task model, local storage, dynamic colors, and widget appearance.
 
 ## 1. Product Overview
