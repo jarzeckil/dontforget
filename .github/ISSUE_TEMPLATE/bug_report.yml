@@ -18,10 +18,16 @@ body:
     validations:
       required: true
   - type: input
+    id: launcher
+    attributes:
+      label: Launcher
+      description: Widget behavior can differ between launchers.
+      placeholder: Pixel Launcher, Lawnchair, Nova...
+  - type: input
     id: app-version
     attributes:
       label: DontForget version
-      placeholder: 1.0.0
+      placeholder: 1.1.3
     validations:
       required: true
   - type: textarea
