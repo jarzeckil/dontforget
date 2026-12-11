@@ -6,7 +6,6 @@ import com.jarzeckil.dontforget.widget.activeTasksForWidget
 import com.jarzeckil.dontforget.widget.tasksForWidget
 import com.jarzeckil.dontforget.widget.WidgetTransientCompletion
 import com.jarzeckil.dontforget.widget.isCompactWidget
-import com.jarzeckil.dontforget.widget.widgetDividerWidth
 import com.jarzeckil.dontforget.widget.squareWidgetSize
 import com.jarzeckil.dontforget.widget.widgetLayoutSize
 import com.jarzeckil.dontforget.widget.usesTargetSquareProportions
@@ -106,11 +105,6 @@ class TaskEntityTest {
         val active = task(RecurrenceType.NONE).copy(id = 1, createdAt = 1)
 
         assertEquals(listOf(1L, 2L), tasksForWidget(listOf(completed, active), emptyList(), showCompleted = true).map { it.id })
-    }
-
-    @Test
-    fun widgetDividerUsesTargetProportion() {
-        assertEquals(158.4f, widgetDividerWidth(220.dp).value, 0.01f)
     }
 
     @Test

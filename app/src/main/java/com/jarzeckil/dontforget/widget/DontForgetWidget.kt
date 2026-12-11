@@ -42,7 +42,6 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
-import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -65,8 +64,6 @@ import kotlinx.coroutines.withContext
 val TaskIdKey = ActionParameters.Key<Long>("task_id")
 val AllowUncompleteKey = ActionParameters.Key<Boolean>("allow_uncomplete")
 
-private const val WIDGET_DIVIDER_FRACTION = 0.72f
-
 private fun upcomingSectionTitle(context: Context, day: Long?, today: Long): String = when (day) {
     null -> context.getString(R.string.overdue)
     today -> context.getString(R.string.today)
@@ -80,9 +77,6 @@ private fun upcomingSectionTitle(context: Context, day: Long?, today: Long): Str
 
 internal fun isCompactWidget(size: DpSize): Boolean =
     size.width < 180.dp || size.height < 180.dp
-
-internal fun widgetDividerWidth(widgetWidth: Dp): Dp =
-    (widgetWidth.value * WIDGET_DIVIDER_FRACTION).dp
 
 internal fun squareWidgetSize(size: DpSize): Dp =
     minOf(size.width, size.height)
@@ -231,21 +225,16 @@ class ToggleTaskAction : ActionCallback {
 private data class WidgetMetrics(
     val outerPadding: Dp,
     val titleFontSize: TextUnit,
+    val titleStartInset: Dp,
     val addTouchSize: Dp,
-    val addHaloSize: Dp,
-    val addContainerSize: Dp,
+    val addCookieSize: Dp,
     val addIconSize: Dp,
-    val accentTopPadding: Dp,
-    val accentBottomPadding: Dp,
-    val accentDashWidth: Dp,
-    val accentDashHeight: Dp,
-    val accentGap: Dp,
-    val accentDotSize: Dp,
-    val taskVerticalPadding: Dp,
-    val taskControlSize: Dp,
-    val taskInnerSize: Dp,
-    val taskCheckSize: Dp,
-    val taskGap: Dp,
+    val headerBottomSpacing: Dp,
+    val pillHorizontalPadding: Dp,
+    val pillVerticalPadding: Dp,
+    val pillRadius: Dp,
+    val pillGap: Dp,
+    val sectionFontSize: TextUnit,
     val taskFontSize: TextUnit,
     val taskMaxLines: Int,
     val emptyContainerSize: Dp,
@@ -256,24 +245,19 @@ private data class WidgetMetrics(
 )
 
 private fun responsiveWidgetMetrics(compact: Boolean): WidgetMetrics = WidgetMetrics(
-    outerPadding = if (compact) 6.dp else 12.dp,
-    titleFontSize = if (compact) 18.sp else 24.sp,
-    addTouchSize = if (compact) 48.dp else 64.dp,
-    addHaloSize = if (compact) 42.dp else 58.dp,
-    addContainerSize = if (compact) 28.dp else 42.dp,
-    addIconSize = if (compact) 14.dp else 18.dp,
-    accentTopPadding = if (compact) 1.dp else 4.dp,
-    accentBottomPadding = if (compact) 3.dp else 5.dp,
-    accentDashWidth = if (compact) 24.dp else 36.dp,
-    accentDashHeight = if (compact) 3.dp else 5.dp,
-    accentGap = 5.dp,
-    accentDotSize = if (compact) 5.dp else 7.dp,
-    taskVerticalPadding = if (compact) 2.dp else 5.dp,
-    taskControlSize = if (compact) 20.dp else 26.dp,
-    taskInnerSize = if (compact) 14.dp else 18.dp,
-    taskCheckSize = if (compact) 14.dp else 16.dp,
-    taskGap = if (compact) 10.dp else 12.dp,
-    taskFontSize = if (compact) 14.sp else 16.sp,
+    outerPadding = if (compact) 8.dp else 14.dp,
+    titleFontSize = if (compact) 17.sp else 21.sp,
+    titleStartInset = if (compact) 4.dp else 6.dp,
+    addTouchSize = if (compact) 40.dp else 48.dp,
+    addCookieSize = if (compact) 32.dp else 40.dp,
+    addIconSize = if (compact) 16.dp else 20.dp,
+    headerBottomSpacing = if (compact) 4.dp else 8.dp,
+    pillHorizontalPadding = if (compact) 12.dp else 16.dp,
+    pillVerticalPadding = if (compact) 7.dp else 10.dp,
+    pillRadius = if (compact) 16.dp else 20.dp,
+    pillGap = if (compact) 5.dp else 8.dp,
+    sectionFontSize = if (compact) 11.sp else 12.sp,
+    taskFontSize = if (compact) 13.sp else 15.sp,
     taskMaxLines = if (compact) 1 else 2,
     emptyContainerSize = if (compact) 44.dp else 56.dp,
     emptyCornerRadius = if (compact) 16.dp else 20.dp,
@@ -288,42 +272,30 @@ private fun scaledDp(side: Dp, fraction: Float, minimum: Dp, maximum: Dp): Dp =
 private fun scaledSp(side: Dp, fraction: Float, minimum: Float, maximum: Float): TextUnit =
     (side.value * fraction).coerceIn(minimum, maximum).sp
 
+/** Proportions follow the agreed reference widget, scaled with the square side. */
 private fun squareWidgetMetrics(side: Dp): WidgetMetrics {
-    val taskControlSize = scaledDp(side, 0.095f, 18.dp, 28.dp)
-    val addContainerSize = scaledDp(side, 0.14f, 26.dp, 42.dp)
     val emptyContainerSize = scaledDp(side, 0.20f, 40.dp, 56.dp)
     return WidgetMetrics(
-        outerPadding = scaledDp(side, 0.07f, 10.dp, 24.dp),
-        titleFontSize = scaledSp(side, 0.10f, 18f, 30f),
-        addTouchSize = scaledDp(side, 0.22f, 40.dp, 64.dp),
-        addHaloSize = scaledDp(side, 0.20f, 36.dp, 58.dp),
-        addContainerSize = addContainerSize,
-        addIconSize = scaledDp(side, 0.07f, 13.dp, 18.dp),
-        accentTopPadding = scaledDp(side, 0.008f, 1.dp, 3.dp),
-        accentBottomPadding = scaledDp(side, 0.012f, 2.dp, 4.dp),
-        accentDashWidth = scaledDp(side, 0.13f, 24.dp, 40.dp),
-        accentDashHeight = scaledDp(side, 0.018f, 3.dp, 5.dp),
-        accentGap = scaledDp(side, 0.025f, 5.dp, 8.dp),
-        accentDotSize = scaledDp(side, 0.025f, 5.dp, 8.dp),
-        taskVerticalPadding = scaledDp(side, 0.045f, 6.dp, 16.dp),
-        taskControlSize = taskControlSize,
-        taskInnerSize = (taskControlSize.value * 0.70f).dp,
-        taskCheckSize = (taskControlSize.value * 0.70f).dp,
-        taskGap = scaledDp(side, 0.045f, 8.dp, 14.dp),
-        taskFontSize = scaledSp(side, 0.075f, 14f, 21f),
-        taskMaxLines = 1,
+        outerPadding = scaledDp(side, 0.064f, 10.dp, 22.dp),
+        titleFontSize = scaledSp(side, 0.092f, 17f, 28f),
+        titleStartInset = scaledDp(side, 0.026f, 4.dp, 9.dp),
+        addTouchSize = scaledDp(side, 0.21f, 40.dp, 64.dp),
+        addCookieSize = scaledDp(side, 0.17f, 32.dp, 54.dp),
+        addIconSize = scaledDp(side, 0.08f, 16.dp, 26.dp),
+        headerBottomSpacing = scaledDp(side, 0.03f, 4.dp, 10.dp),
+        pillHorizontalPadding = scaledDp(side, 0.066f, 12.dp, 22.dp),
+        pillVerticalPadding = scaledDp(side, 0.04f, 7.dp, 13.dp),
+        pillRadius = scaledDp(side, 0.09f, 16.dp, 28.dp),
+        pillGap = scaledDp(side, 0.036f, 5.dp, 12.dp),
+        sectionFontSize = scaledSp(side, 0.05f, 11f, 15f),
+        taskFontSize = scaledSp(side, 0.064f, 13f, 20f),
+        taskMaxLines = 2,
         emptyContainerSize = emptyContainerSize,
         emptyCornerRadius = (emptyContainerSize.value * 0.36f).dp,
         emptyIconSize = (emptyContainerSize.value * 0.55f).dp,
         emptySpacer = scaledDp(side, 0.04f, 7.dp, 12.dp),
         emptyTitleFontSize = scaledSp(side, 0.065f, 13f, 16f)
     )
-}
-
-private fun squareTaskViewportHeight(metrics: WidgetMetrics): Dp {
-    val rowHeight = metrics.taskControlSize.value +
-        (metrics.taskVerticalPadding.value * 2f) + 1f
-    return (rowHeight * 3f).dp
 }
 
 @Composable
@@ -337,15 +309,13 @@ private fun WidgetContent(
     val size = LocalSize.current
     val layoutSize = widgetLayoutSize(size, forceSquare)
     val compact = isCompactWidget(layoutSize)
-    val targetSquareProportions = forceSquare && usesTargetSquareProportions(layoutSize.width)
-    val metrics = if (targetSquareProportions) {
+    val metrics = if (forceSquare && usesTargetSquareProportions(layoutSize.width)) {
         squareWidgetMetrics(layoutSize.width)
     } else {
         responsiveWidgetMetrics(compact)
     }
-    val dividerWidth = widgetDividerWidth(layoutSize.width)
     val openAppIntent = Intent(context, MainActivity::class.java).apply {
-        if (upcoming) action = ACTION_OPEN_PLAN
+        action = ACTION_OPEN_PLAN
         addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
     val addIntent = Intent(context, MainActivity::class.java).apply {
@@ -360,7 +330,7 @@ private fun WidgetContent(
                 .clickable(actionStartActivity(openAppIntent)),
             contentAlignment = Alignment.Center
         ) {
-            Box(
+            Column(
                 modifier = (if (forceSquare) {
                     GlanceModifier.size(layoutSize.width)
                 } else {
@@ -370,144 +340,104 @@ private fun WidgetContent(
                     // background preference and always uses its dynamic surface.
                     .background(GlanceTheme.colors.widgetBackground)
                     .cornerRadius(android.R.dimen.system_app_widget_background_radius)
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.widget_accent_cutout),
-                    contentDescription = null,
-                    modifier = GlanceModifier.fillMaxSize(),
-                    contentScale = ContentScale.FillBounds,
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
-                )
-                Column(
-                    modifier = GlanceModifier
-                    .fillMaxSize()
                     .padding(metrics.outerPadding)
                     .clickable(actionStartActivity(openAppIntent)),
-                    horizontalAlignment = Alignment.Horizontal.Start
-                ) {
-            Row(
-                modifier = GlanceModifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Vertical.CenterVertically
+                horizontalAlignment = Alignment.Horizontal.Start
             ) {
-                Text(
-                    text = context.getString(if (upcoming) R.string.plan else R.string.today),
-                    modifier = GlanceModifier.defaultWeight(),
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onSurface,
-                        fontSize = metrics.titleFontSize,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-                Box(
-                    modifier = GlanceModifier
-                        // Keep the touch target generous while making the visual button smaller.
-                        .size(metrics.addTouchSize)
-                        .clickable(actionStartActivity(addIntent)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        provider = ImageProvider(R.drawable.widget_plus_halo),
-                        contentDescription = null,
-                        modifier = GlanceModifier.size(metrics.addHaloSize),
-                        contentScale = ContentScale.FillBounds,
-                        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
-                    )
-                    Box(
-                        modifier = GlanceModifier
-                            .size(metrics.addContainerSize)
-                            .background(GlanceTheme.colors.primaryContainer)
-                            .cornerRadius((metrics.addContainerSize.value / 2f).dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            provider = ImageProvider(R.drawable.ic_add),
-                            contentDescription = context.getString(R.string.add_task),
-                            modifier = GlanceModifier.size(metrics.addIconSize),
-                            colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = GlanceModifier.padding(
-                    top = metrics.accentTopPadding,
-                    bottom = metrics.accentBottomPadding
-                ),
-                verticalAlignment = Alignment.Vertical.CenterVertically
-            ) {
-                Box(
-                    GlanceModifier
-                        .size(metrics.accentDashWidth, metrics.accentDashHeight)
-                        .background(GlanceTheme.colors.primary)
-                        .cornerRadius(8.dp)
-                ) {}
-                Spacer(GlanceModifier.width(metrics.accentGap))
-                Box(
-                    GlanceModifier
-                        .size(metrics.accentDotSize)
-                        .background(GlanceTheme.colors.primary)
-                        .cornerRadius(8.dp)
-                ) {}
-            }
-
-            if (tasks.isEmpty()) {
-                EmptyWidgetState(
-                    modifier = GlanceModifier.defaultWeight(),
+                WidgetHeader(
+                    title = context.getString(if (upcoming) R.string.plan else R.string.today),
+                    addIntent = addIntent,
                     metrics = metrics,
-                    context = context,
-                    upcoming = upcoming
+                    context = context
                 )
-            } else {
-                LazyColumn(
-                    modifier = GlanceModifier.fillMaxWidth().let { modifier ->
-                        if (targetSquareProportions) {
-                            modifier.height(squareTaskViewportHeight(metrics))
-                        } else {
-                            modifier.defaultWeight()
-                        }
-                    },
-                    horizontalAlignment = Alignment.Horizontal.Start
-                ) {
-                    if (upcoming) {
-                        upcomingWidgetSections(tasks, todayEpochDay).entries.forEachIndexed { index, (day, sectionTasks) ->
-                            item(itemId = upcomingSectionId(day)) {
-                                Text(
-                                    text = upcomingSectionTitle(context, day, todayEpochDay),
-                                    modifier = GlanceModifier.fillMaxWidth()
-                                        .padding(top = if (index == 0) 0.dp else 8.dp, bottom = 4.dp)
-                                        .clickable(actionStartActivity(openAppIntent)),
-                                    maxLines = 1,
-                                    style = TextStyle(
-                                        color = GlanceTheme.colors.onSurfaceVariant,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                Spacer(GlanceModifier.height(metrics.headerBottomSpacing))
+                if (tasks.isEmpty()) {
+                    EmptyWidgetState(
+                        modifier = GlanceModifier.defaultWeight(),
+                        metrics = metrics,
+                        context = context,
+                        upcoming = upcoming
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                        horizontalAlignment = Alignment.Horizontal.Start
+                    ) {
+                        if (upcoming) {
+                            upcomingWidgetSections(tasks, todayEpochDay).entries.forEachIndexed { index, (day, sectionTasks) ->
+                                item(itemId = upcomingSectionId(day)) {
+                                    Text(
+                                        text = upcomingSectionTitle(context, day, todayEpochDay),
+                                        modifier = GlanceModifier.fillMaxWidth()
+                                            .padding(
+                                                start = metrics.pillHorizontalPadding,
+                                                top = if (index == 0) 0.dp else metrics.pillGap / 2,
+                                                bottom = metrics.pillGap / 2
+                                            )
+                                            .clickable(actionStartActivity(openAppIntent)),
+                                        maxLines = 1,
+                                        style = TextStyle(
+                                            color = if (day == null) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant,
+                                            fontSize = metrics.sectionFontSize,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     )
-                                )
+                                }
+                                items(items = sectionTasks, itemId = { it.id }) { task ->
+                                    WidgetTaskPill(task = task, metrics = metrics, allowUncomplete = false)
+                                }
                             }
-                            items(items = sectionTasks, itemId = { it.id }) { task ->
-                                WidgetTaskRow(
-                                    task = task,
-                                    metrics = metrics,
-                                    dividerWidth = dividerWidth,
-                                    showDivider = task.id != sectionTasks.last().id,
-                                    useCard = false,
-                                    allowUncomplete = false
-                                )
-                            }
+                        } else items(items = tasks, itemId = { it.id }) { task ->
+                            WidgetTaskPill(task = task, metrics = metrics)
                         }
-                    } else items(items = tasks, itemId = { it.id }) { task ->
-                            WidgetTaskRow(
-                                task = task,
-                                metrics = metrics,
-                                dividerWidth = dividerWidth,
-                                showDivider = task.id != tasks.lastOrNull()?.id,
-                                useCard = false
-                        )
                     }
                 }
             }
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetHeader(
+    title: String,
+    addIntent: Intent,
+    metrics: WidgetMetrics,
+    context: Context
+) {
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Text(
+            text = title,
+            modifier = GlanceModifier.defaultWeight().padding(start = metrics.titleStartInset),
+            maxLines = 1,
+            style = TextStyle(
+                color = GlanceTheme.colors.primary,
+                fontSize = metrics.titleFontSize,
+                fontWeight = FontWeight.Bold
+            )
+        )
+        Box(
+            modifier = GlanceModifier
+                // Keep the touch target generous while the visible cookie stays compact.
+                .size(metrics.addTouchSize)
+                .clickable(actionStartActivity(addIntent)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.widget_add_cookie),
+                contentDescription = null,
+                modifier = GlanceModifier.size(metrics.addCookieSize),
+                contentScale = ContentScale.FillBounds,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary)
+            )
+            Image(
+                provider = ImageProvider(R.drawable.ic_add),
+                contentDescription = context.getString(R.string.add_task),
+                modifier = GlanceModifier.size(metrics.addIconSize),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary)
+            )
         }
     }
 }
@@ -528,7 +458,7 @@ private fun EmptyWidgetState(
         Box(
             modifier = GlanceModifier
                 .size(metrics.emptyContainerSize)
-                .background(GlanceTheme.colors.tertiaryContainer)
+                .background(GlanceTheme.colors.secondaryContainer)
                 .cornerRadius(metrics.emptyCornerRadius),
             contentAlignment = Alignment.Center
         ) {
@@ -536,7 +466,7 @@ private fun EmptyWidgetState(
                 provider = ImageProvider(R.drawable.ic_task_all_clear),
                 contentDescription = null,
                 modifier = GlanceModifier.size(metrics.emptyIconSize),
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer)
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onSecondaryContainer)
             )
         }
         Spacer(GlanceModifier.height(metrics.emptySpacer))
@@ -559,91 +489,51 @@ private fun EmptyWidgetState(
     }
 }
 
+/** A filled, fully rounded task row; tapping it completes the task. */
 @Composable
-private fun WidgetTaskRow(
+private fun WidgetTaskPill(
     task: TaskEntity,
     metrics: WidgetMetrics,
-    dividerWidth: Dp,
-    showDivider: Boolean,
-    useCard: Boolean,
     allowUncomplete: Boolean = true
 ) {
-    val rowModifier = GlanceModifier
-        .fillMaxWidth()
-        .padding(vertical = metrics.taskVerticalPadding)
-        .clickable(
-            actionRunCallback<ToggleTaskAction>(
-                parameters = actionParametersOf(TaskIdKey.to(task.id), AllowUncompleteKey.to(allowUncomplete))
-            )
-        )
-    Column(modifier = GlanceModifier.fillMaxWidth()) {
+    Column(
+        modifier = GlanceModifier.fillMaxWidth().padding(bottom = metrics.pillGap)
+    ) {
         Row(
-            modifier = if (useCard) rowModifier.background(GlanceTheme.colors.primaryContainer).cornerRadius(16.dp) else rowModifier,
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .background(GlanceTheme.colors.secondaryContainer)
+                .cornerRadius(metrics.pillRadius)
+                .padding(
+                    horizontal = metrics.pillHorizontalPadding,
+                    vertical = metrics.pillVerticalPadding
+                )
+                .clickable(
+                    actionRunCallback<ToggleTaskAction>(
+                        parameters = actionParametersOf(
+                            TaskIdKey.to(task.id),
+                            AllowUncompleteKey.to(allowUncomplete)
+                        )
+                    )
+                ),
             verticalAlignment = Alignment.Vertical.CenterVertically
         ) {
-        Box(
-            modifier = GlanceModifier
-                .size(metrics.taskControlSize)
-                .background(
-                    if (task.completed) {
-                        GlanceTheme.colors.primaryContainer
+            Text(
+                text = task.title,
+                modifier = GlanceModifier.defaultWeight(),
+                style = TextStyle(
+                    // A completed pill stays in place with faded text, like the
+                    // reference design, instead of a separate check control.
+                    color = if (task.completed) {
+                        GlanceTheme.colors.outline
                     } else {
-                        GlanceTheme.colors.primary
-                    }
-                )
-                    .cornerRadius((metrics.taskControlSize.value / 2f).dp),
-            contentAlignment = Alignment.Center
-        ) {
-            if (task.completed) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_check),
-                    contentDescription = null,
-                    modifier = GlanceModifier.size(metrics.taskCheckSize),
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer)
-                )
-            } else {
-                Box(
-                    modifier = GlanceModifier
-                    .size(metrics.taskInnerSize)
-                        .background(GlanceTheme.colors.widgetBackground)
-                        .cornerRadius((metrics.taskInnerSize.value / 2f).dp)
-                ) {
-                    Spacer(GlanceModifier.fillMaxSize())
-                }
-            }
-        }
-        Spacer(GlanceModifier.width(metrics.taskGap))
-        Text(
-            text = task.title,
-            modifier = GlanceModifier.defaultWeight(),
-            style = TextStyle(
-                color = if (task.completed) {
-                    GlanceTheme.colors.onSurfaceVariant
-                } else {
-                    // The decorative accent uses the dynamic primary color.  Using the
-                    // background's foreground color here keeps task labels distinct from that
-                    // accent, especially with palettes where primary and onSurface are both
-                    // light/pink.
-                    GlanceTheme.colors.onBackground
-                },
-                fontSize = metrics.taskFontSize,
-                fontWeight = FontWeight.Normal,
-                textDecoration = if (task.completed) {
-                    androidx.glance.text.TextDecoration.LineThrough
-                } else {
-                    androidx.glance.text.TextDecoration.None
-                }
-            ),
-            maxLines = metrics.taskMaxLines
-        )
-        }
-        if (showDivider) {
-            Box(
-                modifier = GlanceModifier
-                    .width(dividerWidth)
-                    .height(1.dp)
-                    .background(GlanceTheme.colors.surfaceVariant)
-            ) {}
+                        GlanceTheme.colors.onSecondaryContainer
+                    },
+                    fontSize = metrics.taskFontSize,
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = metrics.taskMaxLines
+            )
         }
     }
 }
