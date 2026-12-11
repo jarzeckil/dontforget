@@ -24,13 +24,47 @@ Tapping a whole row completes that occurrence, even before its scheduled date.
 Briefly show completion feedback, then remove it and fill the available place.
 Plan always hides completed tasks regardless of the Today widget preference.
 Undo remains in the app; early completion preserves the original recurrence
-schedule. Section headers and the background open Plan; + opens creation with
-today's date. The header mirrors the Today widget: a "Plan" title at the Today
-title size, the same haloed + action and the same decorative dash/dot separator,
-followed by the date sections; the + stays in the header when the list is empty.
+schedule. Section headers and the background open the app's task list; + opens creation
+with today's date. The header mirrors the Today widget (see the design revision
+below): a "Plan" title and the same cookie-shaped + action, followed by the date
+sections; the + stays in the header when the list is empty.
 Use abbreviated localized weekdays and months for future dates, adding the year
 only when it differs from today.
 Reuse the existing task model, local storage, dynamic colors, and widget appearance.
+
+## Clean design revision
+
+This revision simplifies the visual language of every widget and the app. It
+keeps dynamic Material You colors and the system light/dark theme.
+
+Widgets (Today, Today square and Plan share one style):
+
+- The header is the widget title in the dynamic primary color, with a
+  cookie-shaped (scalloped) + action on the right. There is no decorative
+  accent art, dash/dot separator or halo.
+- Each task is a filled, fully rounded pill in a container tone, with bold
+  task text and no checkbox or divider. Tapping a pill completes the task.
+- A completed pill that is still visible, during completion feedback or when
+  the "show completed" setting is on, keeps its pill and shows faded text.
+- Plan date sections are small labels above their pills, aligned with the
+  pill text.
+
+App:
+
+- One task list replaces the Today, Plan and Completed tabs; there is no bottom
+  navigation. The screen header shows "Today" and the full date.
+- The list has sections in this order: Overdue (labelled per original date in
+  the error color), Today, Tomorrow, then each later date. The Today label is
+  shown only when another section is present.
+- Today keeps its completed occurrences in place, crossed out and faded, until
+  the day ends. Other sections show only active tasks.
+- Task rows are pills (large corner radius) with a round checkbox. Tapping a
+  row edits it and swiping deletes it, with Undo.
+- The "N active tasks" summary card and the dots beside section labels are
+  removed.
+- The top-end overflow menu opens Completed (history) and Settings, each as a
+  screen with a back arrow.
+- Every widget's background and section labels open this task list.
 
 ## 1. Product Overview
 

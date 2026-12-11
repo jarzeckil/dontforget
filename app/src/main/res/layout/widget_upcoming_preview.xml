@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Static picker preview for launchers that do not support generated previews. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_background"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,32 +17,31 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:paddingStart="6dp"
             android:text="@string/plan"
-            android:textColor="#FFF1EE"
-            android:textSize="18sp"
+            android:textColor="#9DB4D8"
+            android:textSize="21sp"
             android:textStyle="bold" />
 
         <FrameLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp">
+            android:layout_width="48dp"
+            android:layout_height="48dp">
 
             <ImageView
-                android:layout_width="58dp"
-                android:layout_height="58dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_gravity="center"
-                android:src="@drawable/widget_plus_halo"
-                android:tint="#FFFF696D" />
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_add_cookie"
+                android:tint="#D5BDEB" />
 
-            <TextView
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:layout_gravity="center"
-                android:background="@drawable/widget_preview_circle"
-                android:gravity="center"
-                android:text="+"
-                android:textColor="#07313A"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_add"
+                android:tint="#3B2A4D" />
         </FrameLayout>
     </LinearLayout>
 
@@ -49,14 +49,16 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:orientation="vertical">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="0dp"
+            android:paddingHorizontal="16dp"
             android:text="@string/today"
-            android:textColor="#FFF1EE"
+            android:textColor="#AFC1DA"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -64,16 +66,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="○  Move your body"
-            android:textColor="#FFF1EE"
-            android:textSize="16sp" />
+            android:background="@drawable/widget_preview_pill"
+            android:maxLines="2"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:text="@string/widget_preview_task_two"
+            android:textColor="#E8EEF8"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:paddingHorizontal="16dp"
             android:text="@string/tomorrow"
-            android:textColor="#FFF1EE"
+            android:textColor="#AFC1DA"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -81,8 +89,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="○  Drink water"
-            android:textColor="#FFF1EE"
-            android:textSize="16sp" />
+            android:background="@drawable/widget_preview_pill"
+            android:maxLines="2"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:text="@string/widget_preview_task_three"
+            android:textColor="#E8EEF8"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
