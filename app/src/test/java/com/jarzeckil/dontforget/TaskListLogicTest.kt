@@ -31,7 +31,55 @@ class TaskListLogicTest {
         assertEquals(listOf("today"), tasksForToday(tasks, today).map { it.title })
     }
 
-    private fun task(title: String, date: Long, completed: Boolean = false) = TaskEntity(
+    @Test
+    fun singleListOrdersOverdueTodayThenLaterDates() {
+        val todayWithOverdue = listOf(
+            task("today", today, id = 1),
+            task("overdue", today - 2, id = 2),
+            task("done today", today, completed = true, id = 3)
+        )
+        val activeFromToday = listOf(
+            task("today", today, id = 1),
+            task("next week", today + 7, id = 4),
+            task("tomorrow", today + 1, id = 5)
+        )
+
+        val sections = taskListSections(todayWithOverdue, activeFromToday, today)
+
+        assertEquals(
+            listOf(
+                TaskSectionKind.OVERDUE to today - 2,
+                TaskSectionKind.TODAY to today,
+                TaskSectionKind.UPCOMING to today + 1,
+                TaskSectionKind.UPCOMING to today + 7
+            ),
+            sections.map { it.kind to it.epochDay }
+        )
+        assertEquals(listOf("today", "done today"), sections[1].tasks.map { it.title })
+    }
+
+    @Test
+    fun singleListKeepsTodayCompletionsButHidesOtherCompletedTasks() {
+        val sections = taskListSections(
+            todayWithOverdue = listOf(
+                task("done today", today, completed = true, id = 1),
+                task("done overdue", today - 1, completed = true, id = 2)
+            ),
+            activeFromToday = listOf(task("done later", today + 1, completed = true, id = 3)),
+            todayEpochDay = today
+        )
+
+        assertEquals(listOf(TaskSectionKind.TODAY), sections.map { it.kind })
+        assertEquals(listOf("done today"), sections.single().tasks.map { it.title })
+    }
+
+    @Test
+    fun singleListIsEmptyWithoutTasks() {
+        assertEquals(emptyList<TaskSection>(), taskListSections(emptyList(), emptyList(), today))
+    }
+
+    private fun task(title: String, date: Long, completed: Boolean = false, id: Long = 0) = TaskEntity(
+        id = id,
         title = title,
         dateEpochDay = date,
         completed = completed

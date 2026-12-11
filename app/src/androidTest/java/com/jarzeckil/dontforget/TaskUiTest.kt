@@ -2,6 +2,7 @@ package com.jarzeckil.dontforget
 
 import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,13 +16,34 @@ class TaskUiTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun todayScreenShowsTheDailySurface() {
-        val todayNodes = composeRule.onAllNodesWithText("Today").fetchSemanticsNodes()
-        assertEquals(2, todayNodes.size)
-        val completedNodes = composeRule.onAllNodesWithText("Completed").fetchSemanticsNodes()
-        assertEquals(1, completedNodes.size)
-        val planNodes = composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes()
-        assertEquals(1, planNodes.size)
+    fun singleTaskListReplacesTabs() {
+        composeRule.onNodeWithText("Today", useUnmergedTree = true).assertExists()
+        assertEquals(0, composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Completed").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun overflowMenuOpensCompletedHistoryAndBack() {
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Completed").performClick()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithContentDescription("Back to tasks").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithContentDescription("Add task").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithContentDescription("Back to tasks").performClick()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithContentDescription("Add task").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun overflowMenuOpensSettings() {
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Settings").performClick()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithContentDescription("Back to tasks").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
@@ -33,9 +55,14 @@ class TaskUiTest {
     }
 
     @Test
-    fun upcomingWidgetIntentOpensPlanWhenAppIsAlreadyRunning() {
+    fun widgetIntentReturnsToTaskListWhenAppIsAlreadyRunning() {
         val activity = composeRule.activity
         val launchIntent = Intent(activity.intent)
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Completed").performClick()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithContentDescription("Back to tasks").fetchSemanticsNodes().isNotEmpty()
+        }
         try {
             composeRule.runOnUiThread {
                 activity.startActivity(Intent(activity, MainActivity::class.java).apply {
@@ -44,9 +71,8 @@ class TaskUiTest {
                 })
             }
             composeRule.waitUntil(timeoutMillis = 5000) {
-                composeRule.onAllNodesWithText("Everything coming up").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithContentDescription("Add task").fetchSemanticsNodes().isNotEmpty()
             }
-            assertEquals(2, composeRule.onAllNodesWithText("Plan").fetchSemanticsNodes().size)
         } finally {
             // ActivityScenario identifies its activity by the original launch Intent.
             // MainActivity.setIntent(newIntent) changes that identity on warm navigation.

@@ -30,12 +30,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -67,7 +67,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.ExperimentalMaterial3Api
 
-private enum class AppDestination { TODAY, PLAN, COMPLETED }
+private enum class AppScreen { TASKS, COMPLETED, SETTINGS }
 private val fullDateFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
 private val mediumDateFormatter get() = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
 
@@ -83,8 +83,7 @@ fun DontForgetApp(
     val planTasks by viewModel.planTasks.collectAsStateWithLifecycle()
     val completedTasks by viewModel.completedTasks.collectAsStateWithLifecycle()
     val todayDate by viewModel.todayDate.collectAsStateWithLifecycle()
-    var destination by rememberSaveable { mutableStateOf(AppDestination.TODAY) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var screen by rememberSaveable { mutableStateOf(AppScreen.TASKS) }
     var showSheet by rememberSaveable { mutableStateOf(false) }
     var selectedTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     var seriesDeleteCandidate by remember { mutableStateOf<TaskEntity?>(null) }
@@ -97,17 +96,22 @@ fun DontForgetApp(
     val selectedTask = remember(selectedTaskId, todayTasks, planTasks, completedTasks) { (todayTasks + planTasks + completedTasks).firstOrNull { it.id == selectedTaskId } }
     LaunchedEffect(openAddTask) { if (openAddTask) { selectedTaskId = null; showSheet = true; onOpenAddTaskConsumed() } }
     LaunchedEffect(openPlan) {
+        // Widgets open the single task list, whichever screen was showing.
         if (openPlan) {
-            destination = AppDestination.PLAN
-            showSettings = false
+            screen = AppScreen.TASKS
             showSheet = false
             selectedTaskId = null
             onOpenPlanConsumed()
         }
     }
     BackHandler(enabled = showSheet) { showSheet = false; selectedTaskId = null }
+    BackHandler(enabled = !showSheet && screen != AppScreen.TASKS) { screen = AppScreen.TASKS }
     fun addTask() { selectedTaskId = null; showSheet = true }
     fun editTask(task: TaskEntity) { selectedTaskId = task.id; showSheet = true }
+    fun completeTask(id: Long) {
+        viewModel.completeTask(id)
+        scope.launch { if (snackbarHostState.showSnackbar(completedMessage, undoLabel) == SnackbarResult.ActionPerformed) viewModel.uncompleteTask(id) }
+    }
     fun deleteTask(task: TaskEntity) {
         if (task.recurrenceSeriesId != null) {
             seriesDeleteCandidate = task
@@ -124,32 +128,33 @@ fun DontForgetApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = { if (!showSettings) AppBottomBar(destination) { destination = it } },
         floatingActionButton = {
-            if (!showSettings) {
-            FloatingActionButton(onClick = ::addTask, modifier = Modifier.size(64.dp), shape = RoundedCornerShape(22.dp), containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
-                Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_task), Modifier.size(28.dp))
-            }
+            if (screen == AppScreen.TASKS) {
+                FloatingActionButton(onClick = ::addTask, modifier = Modifier.size(64.dp), shape = RoundedCornerShape(22.dp), containerColor = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
+                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_task), Modifier.size(28.dp))
+                }
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-        if (showSettings) {
-            SettingsScreen(onBack = { showSettings = false })
-        } else AnimatedContent(targetState = destination, modifier = Modifier.fillMaxSize(), transitionSpec = {
-            (slideInHorizontally(motion.defaultSpatialSpec()) { it / 5 } + fadeIn(motion.defaultEffectsSpec())) togetherWith (slideOutHorizontally(motion.defaultSpatialSpec()) { -it / 5 } + fadeOut(motion.defaultEffectsSpec()))
-        }, label = "destination transition") { screen ->
-            when (screen) {
-                AppDestination.TODAY -> TodayScreen(todayDate, todayTasks, ::editTask, { id -> viewModel.completeTask(id); scope.launch { if (snackbarHostState.showSnackbar(completedMessage, undoLabel) == SnackbarResult.ActionPerformed) viewModel.uncompleteTask(id) } }, viewModel::uncompleteTask, ::deleteTask)
-                AppDestination.PLAN -> PlanScreen(todayDate, planTasks, ::editTask, { id -> viewModel.completeTask(id); scope.launch { if (snackbarHostState.showSnackbar(completedMessage, undoLabel) == SnackbarResult.ActionPerformed) viewModel.uncompleteTask(id) } }, viewModel::uncompleteTask, ::deleteTask)
-                AppDestination.COMPLETED -> CompletedScreen(completedTasks, ::editTask, viewModel::uncompleteTask, ::deleteTask)
+        AnimatedContent(targetState = screen, modifier = Modifier.fillMaxSize().padding(padding), transitionSpec = {
+            val forward = targetState != AppScreen.TASKS
+            (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 5 else -it / 5 } + fadeIn(motion.defaultEffectsSpec())) togetherWith (slideOutHorizontally(motion.defaultSpatialSpec()) { if (forward) -it / 5 else it / 5 } + fadeOut(motion.defaultEffectsSpec()))
+        }, label = "screen transition") { target ->
+            when (target) {
+                AppScreen.TASKS -> TaskListScreen(
+                    date = todayDate,
+                    todayWithOverdue = todayTasks,
+                    activeFromToday = planTasks,
+                    onEdit = ::editTask,
+                    onComplete = ::completeTask,
+                    onUncomplete = viewModel::uncompleteTask,
+                    onDelete = ::deleteTask,
+                    onOpenCompleted = { screen = AppScreen.COMPLETED },
+                    onOpenSettings = { screen = AppScreen.SETTINGS }
+                )
+                AppScreen.COMPLETED -> CompletedScreen(completedTasks, ::editTask, viewModel::uncompleteTask, ::deleteTask, onBack = { screen = AppScreen.TASKS })
+                AppScreen.SETTINGS -> SettingsScreen(onBack = { screen = AppScreen.TASKS })
             }
-        }
-        if (!showSettings) {
-            IconButton(onClick = { showSettings = true }, modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)) {
-                Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.open_settings))
-            }
-        }
         }
     }
     if (showSheet) TaskEditorSheet(selectedTask, todayDate, { showSheet = false; selectedTaskId = null }, { task ->
@@ -210,12 +215,9 @@ private fun SettingsScreen(onBack: () -> Unit) {
     }
     var showTimePicker by remember { mutableStateOf(false) }
     val locale = LocalLocale.current.platformLocale
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 28.dp, bottom = 32.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back_to_tasks)) }
-            Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
-        }
-        Spacer(Modifier.height(20.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        SubScreenHeader(stringResource(R.string.settings), onBack)
+        Column(Modifier.padding(horizontal = 20.dp)) {
         SettingsToggle(
             title = stringResource(R.string.show_completed_in_widget),
             supporting = stringResource(R.string.show_completed_in_widget_supporting),
@@ -237,6 +239,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
             }
         }
         ListItem(headlineContent = { Text(stringResource(R.string.reminder_time)) }, trailingContent = { Text(String.format(locale, "%02d:%02d", settings.reminderMinutes / 60, settings.reminderMinutes % 60)) }, modifier = Modifier.clickable { showTimePicker = true })
+        }
     }
     if (showTimePicker) {
         val picker = rememberTimePickerState(initialHour = settings.reminderMinutes / 60, initialMinute = settings.reminderMinutes % 60, is24Hour = true)
@@ -255,90 +258,85 @@ private fun SettingsToggle(title: String, supporting: String, checked: Boolean, 
 }
 
 @Composable
-private fun AppBottomBar(selected: AppDestination, onSelect: (AppDestination) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), tonalElevation = 1.dp) {
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            AppDestination.entries.forEach { destination ->
-                val chosen = selected == destination
-                val label = stringResource(destination.label())
-                NavigationBarItem(selected = chosen, onClick = { onSelect(destination) }, icon = {
-                    Box(Modifier.size(56.dp, 32.dp).background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(destination.icon()), null, Modifier.size(22.dp)) }
-                }, label = { Text(label, maxLines = 1) }, alwaysShowLabel = true, colors = NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.ui.graphics.Color.Transparent), modifier = Modifier.semantics { role = Role.Button; contentDescription = label })
+private fun SubScreenHeader(title: String, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back_to_tasks)) }
+        Spacer(Modifier.width(4.dp))
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
+@Composable
+private fun TaskListHeader(date: LocalDate, onOpenCompleted: () -> Unit, onOpenSettings: () -> Unit) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 32.dp, bottom = 18.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.today), style = MaterialTheme.typography.displaySmall)
+            Text(date.format(fullDateFormatter), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+        Box {
+            IconButton(onClick = { menuExpanded = true }) { Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more_options)) }
+            DropdownMenu(menuExpanded, { menuExpanded = false }) {
+                DropdownMenuItem({ Text(stringResource(R.string.completed)) }, { menuExpanded = false; onOpenCompleted() })
+                DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menuExpanded = false; onOpenSettings() })
             }
         }
     }
 }
-private fun AppDestination.icon() = when (this) { AppDestination.TODAY -> R.drawable.ic_today; AppDestination.PLAN -> R.drawable.ic_plan; AppDestination.COMPLETED -> R.drawable.ic_check }
-private fun AppDestination.label() = when (this) { AppDestination.TODAY -> R.string.today; AppDestination.PLAN -> R.string.plan; AppDestination.COMPLETED -> R.string.completed }
-
-@Composable private fun ScreenHeader(title: String, subtitle: String? = null) { Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 32.dp, bottom = 18.dp)) { Text(title, style = MaterialTheme.typography.displaySmall); subtitle?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) } } }
-@Composable private fun TaskScreenScaffold(content: @Composable ColumnScope.() -> Unit) { Column(Modifier.fillMaxSize(), content = content) }
 
 @Composable
-private fun TodayScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit) {
-    // Room keeps completed occurrences in the list and sorts them after active
-    // ones. Keeping the source list intact lets animateItem animate that move.
-    val active = tasks.distinctBy { it.id }
-    fun complete(id: Long) = onComplete(id)
+private fun TaskListScreen(
+    date: LocalDate,
+    todayWithOverdue: List<TaskEntity>,
+    activeFromToday: List<TaskEntity>,
+    onEdit: (TaskEntity) -> Unit,
+    onComplete: (Long) -> Unit,
+    onUncomplete: (Long) -> Unit,
+    onDelete: (TaskEntity) -> Unit,
+    onOpenCompleted: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     val todayEpochDay = date.toEpochDay()
-    val todayTasks = tasksForToday(active, todayEpochDay)
-    val overdueGroups = overdueTasksByDate(active, todayEpochDay)
-    TaskScreenScaffold {
-        ScreenHeader(stringResource(R.string.today), date.format(fullDateFormatter))
-        if (todayTasks.isNotEmpty()) { Surface(Modifier.fillMaxWidth().padding(horizontal = 20.dp), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.tertiaryContainer) { Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(pluralStringResource(R.plurals.active_task_count, todayTasks.size, todayTasks.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.today_focus), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer) } }; Spacer(Modifier.height(16.dp)) }
-        if (todayTasks.isEmpty() && overdueGroups.isEmpty()) {
-            EmptyState(stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), Modifier.weight(1f).fillMaxWidth())
-        } else {
-            val overdue = overdueGroups.values.flatten()
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                overdueGroups.forEach { (epochDay, group) ->
-                    val overdueDate = LocalDate.ofEpochDay(epochDay)
-                    item(key = "overdue-header-$epochDay") {
-                        OverdueHeader(overdueDate.format(fullDateFormatter))
-                    }
-                    items(group, key = { "overdue-task-${it.id}" }) {
-                        TaskCard(it, onEdit, ::complete, onUncomplete, onDelete, Modifier.animateItem())
-                    }
-                }
-                if (todayTasks.isNotEmpty() && overdue.isNotEmpty()) {
-                    item(key = "today-header") {
-                        Text(stringResource(R.string.today), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                    }
-                }
-                items(todayTasks, key = { "today-task-${it.id}" }) {
-                    TaskCard(it, onEdit, ::complete, onUncomplete, onDelete, Modifier.animateItem())
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlanScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit) {
+    // Overdue and future rows leave the list once completed. Keep a completed
+    // copy briefly so the check is visible before animateItem removes it.
     val pending = remember { mutableStateMapOf<Long, TaskEntity>() }
     val scope = rememberCoroutineScope()
-    // Keep a just-completed task in the list briefly so the check state is
-    // visible before animateItem runs its removal animation.
-    val displayTasks = tasks
-        .map { pending[it.id] ?: it }
-        .filter { !it.completed || pending.containsKey(it.id) }
-        .distinctBy { it.id } + pending.values.filter { pendingTask -> tasks.none { it.id == pendingTask.id } }
-    fun complete(id: Long) {
-        val task = displayTasks.firstOrNull { it.id == id } ?: return
-        pending[id] = task.copy(completed = true)
-        onComplete(id)
-        scope.launch { delay(240); pending.remove(id) }
+    val sections = remember(todayWithOverdue, activeFromToday, todayEpochDay, pending.toMap()) {
+        // Section held rows as if still active, then show them checked.
+        fun hold(tasks: List<TaskEntity>, extra: List<TaskEntity>) =
+            tasks.map { if (it.id in pending) it.copy(completed = false) else it } + extra
+        val missing = pending.values
+            .filter { held -> (todayWithOverdue + activeFromToday).none { it.id == held.id } }
+            .map { it.copy(completed = false) }
+        taskListSections(
+            hold(todayWithOverdue, missing.filter { it.dateEpochDay < todayEpochDay }),
+            hold(activeFromToday, missing.filter { it.dateEpochDay > todayEpochDay }),
+            todayEpochDay
+        ).map { section -> section.copy(tasks = section.tasks.map { pending[it.id] ?: it }) }
     }
-    val groups = remember(displayTasks, date) { displayTasks.groupBy { LocalDate.ofEpochDay(it.dateEpochDay) }.toSortedMap() }
-    TaskScreenScaffold {
-        ScreenHeader(stringResource(R.string.plan), stringResource(R.string.plan_supporting))
-        if (groups.isEmpty()) EmptyState(stringResource(R.string.no_planned_tasks), stringResource(R.string.plan_empty_supporting), Modifier.weight(1f).fillMaxWidth()) else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            groups.forEach { (groupDate, groupTasks) ->
-                item(key = "plan-header-$groupDate") {
-                    DateHeader(relativeDateLabel(groupDate, date), if (groupDate == date) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
-                }
-                items(groupTasks, key = { "plan-task-${it.id}" }) {
-                    TaskCard(it, onEdit, ::complete, onUncomplete, onDelete, Modifier.animateItem())
+    fun complete(task: TaskEntity) {
+        if (task.dateEpochDay != todayEpochDay) {
+            pending[task.id] = task.copy(completed = true)
+            scope.launch { delay(240); pending.remove(task.id) }
+        }
+        onComplete(task.id)
+    }
+    Column(Modifier.fillMaxSize()) {
+        TaskListHeader(date, onOpenCompleted, onOpenSettings)
+        if (sections.isEmpty()) {
+            EmptyState(stringResource(R.string.all_clear_today), stringResource(R.string.add_task_supporting), Modifier.weight(1f).fillMaxWidth())
+        } else {
+            val showTodayLabel = sections.any { it.kind != TaskSectionKind.TODAY }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 104.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sections.forEachIndexed { index, section ->
+                    if (section.kind != TaskSectionKind.TODAY || showTodayLabel) {
+                        item(key = "label-${section.kind}-${section.epochDay}") {
+                            SectionLabel(sectionTitle(section, todayEpochDay), section.kind == TaskSectionKind.OVERDUE, Modifier.animateItem().padding(top = if (index == 0) 0.dp else 8.dp))
+                        }
+                    }
+                    items(section.tasks, key = { "task-${it.id}" }) { task ->
+                        TaskCard(task, onEdit, { complete(task) }, onUncomplete, onDelete, Modifier.animateItem())
+                    }
                 }
             }
         }
@@ -346,68 +344,74 @@ private fun PlanScreen(date: LocalDate, tasks: List<TaskEntity>, onEdit: (TaskEn
 }
 
 @Composable
-private fun CompletedScreen(tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit) {
-    val groups = remember(tasks) { tasks.groupBy(::completionDate).toSortedMap(compareByDescending { it }) }
-    TaskScreenScaffold {
-        ScreenHeader(stringResource(R.string.completed), stringResource(R.string.completed_supporting))
-        if (groups.isEmpty()) EmptyState(stringResource(R.string.no_completed_tasks), stringResource(R.string.completed_tasks_supporting), Modifier.weight(1f).fillMaxWidth()) else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { groups.forEach { (date, groupTasks) -> item(key = "completed-$date") { DateGroup(date.format(mediumDateFormatter), groupTasks, onEdit, {}, onUncomplete, onDelete, MaterialTheme.colorScheme.tertiary) } } }
-    }
+private fun sectionTitle(section: TaskSection, todayEpochDay: Long): String = when (section.kind) {
+    TaskSectionKind.OVERDUE -> "${stringResource(R.string.overdue)} · ${shortDateLabel(section.epochDay, todayEpochDay)}"
+    TaskSectionKind.TODAY -> stringResource(R.string.today)
+    TaskSectionKind.UPCOMING -> if (section.epochDay == todayEpochDay + 1) stringResource(R.string.tomorrow) else shortDateLabel(section.epochDay, todayEpochDay)
+}
+
+/** Abbreviated weekday and date, adding the year only when it differs from today. */
+private fun shortDateLabel(epochDay: Long, todayEpochDay: Long): String {
+    val date = LocalDate.ofEpochDay(epochDay)
+    val pattern = if (date.year == LocalDate.ofEpochDay(todayEpochDay).year) "EEE, d MMM" else "EEE, d MMM yyyy"
+    return date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
 }
 
 @Composable
-private fun TaskListOrEmpty(tasks: List<TaskEntity>, emptyTitle: String, emptySubtitle: String, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit, modifier: Modifier) {
-    if (tasks.isEmpty()) EmptyState(emptyTitle, emptySubtitle, modifier.fillMaxWidth()) else LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(tasks, key = { it.id }) { TaskCard(it, onEdit, onComplete, onUncomplete, onDelete) } }
+private fun SectionLabel(title: String, overdue: Boolean, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
 }
+
 @Composable
-private fun DateGroup(title: String, tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit, accent: androidx.compose.ui.graphics.Color) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) { Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(10.dp).background(accent, CircleShape)); Spacer(Modifier.width(8.dp)); Text(title, style = MaterialTheme.typography.titleSmall) }; tasks.forEach { TaskCard(it, onEdit, onComplete, onUncomplete, onDelete) } } }
+private fun CompletedScreen(tasks: List<TaskEntity>, onEdit: (TaskEntity) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit, onBack: () -> Unit) {
+    val groups = remember(tasks) { tasks.groupBy(::completionDate).toSortedMap(compareByDescending { it }) }
+    Column(Modifier.fillMaxSize()) {
+        SubScreenHeader(stringResource(R.string.completed), onBack)
+        if (groups.isEmpty()) {
+            EmptyState(stringResource(R.string.no_completed_tasks), stringResource(R.string.completed_tasks_supporting), Modifier.weight(1f).fillMaxWidth())
+        } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            groups.entries.forEachIndexed { index, (date, groupTasks) ->
+                item(key = "completed-label-$date") { SectionLabel(date.format(mediumDateFormatter), overdue = false, modifier = Modifier.padding(top = if (index == 0) 0.dp else 8.dp)) }
+                items(groupTasks, key = { "completed-task-${it.id}" }) { TaskCard(it, onEdit, {}, onUncomplete, onDelete, Modifier.animateItem()) }
+            }
+        }
+    }
 }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskCard(task: TaskEntity, onEdit: (TaskEntity) -> Unit, onComplete: (Long) -> Unit, onUncomplete: (Long) -> Unit, onDelete: (TaskEntity) -> Unit = {}, modifier: Modifier = Modifier) {
     val completionDescription = stringResource(if (task.completed) R.string.uncomplete_task else R.string.complete_task, task.title)
     val completionState = stringResource(if (task.completed) R.string.completed_state else R.string.not_completed_state)
+    val shape = RoundedCornerShape(28.dp)
     val dismissState = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
         if (value != SwipeToDismissBoxValue.Settled) onDelete(task)
         true
     })
     SwipeToDismissBox(
         state = dismissState,
-        backgroundContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(20.dp)).padding(horizontal = 24.dp), contentAlignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.delete_task), tint = MaterialTheme.colorScheme.onErrorContainer) } },
+        backgroundContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, shape).padding(horizontal = 24.dp), contentAlignment = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.delete_task), tint = MaterialTheme.colorScheme.onErrorContainer) } },
         modifier = modifier.fillMaxWidth()
     ) {
-    Surface(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable { onEdit(task) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).semantics { role = Role.Checkbox; contentDescription = completionDescription; stateDescription = completionState }.clickable { if (task.completed) onUncomplete(task.id) else onComplete(task.id) }, contentAlignment = Alignment.Center) { Box(Modifier.size(28.dp).background(if (task.completed) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(if (task.completed) 0.dp else 2.dp, MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) { if (task.completed) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary) } }
-        Spacer(Modifier.width(8.dp)); Text(task.title, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleMedium, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    } }
-    }
-}
-@Composable
-private fun OverdueHeader(dateLabel: String) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(9.dp).background(MaterialTheme.colorScheme.error, CircleShape))
-        Spacer(Modifier.width(8.dp))
-        Text("${stringResource(R.string.overdue)} · $dateLabel", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable
-private fun DateHeader(title: String, accent: androidx.compose.ui.graphics.Color) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(accent, CircleShape))
-        Spacer(Modifier.width(8.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall)
+        Surface(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onEdit(task) }, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            // Completed rows stay readable but recede, like faded widget pills.
+            Row(Modifier.fillMaxWidth().alpha(if (task.completed) 0.6f else 1f).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).semantics { role = Role.Checkbox; contentDescription = completionDescription; stateDescription = completionState }.clickable { if (task.completed) onUncomplete(task.id) else onComplete(task.id) }, contentAlignment = Alignment.Center) { Box(Modifier.size(26.dp).background(if (task.completed) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(if (task.completed) 0.dp else 2.dp, MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) { if (task.completed) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onPrimary) } }
+                Spacer(Modifier.width(6.dp))
+                Text(task.title, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.titleMedium, color = if (task.completed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, textDecoration = if (task.completed) TextDecoration.LineThrough else TextDecoration.None, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 @Composable private fun EmptyState(title: String, subtitle: String, modifier: Modifier) { Column(modifier.padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(topStart = 32.dp, topEnd = 20.dp, bottomEnd = 32.dp, bottomStart = 20.dp)), contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_task_all_clear), null, Modifier.size(42.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer) }; Spacer(Modifier.height(16.dp)); Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Spacer(Modifier.height(4.dp)); Text(subtitle, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
 private fun completionDate(task: TaskEntity) = task.completedAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() } ?: LocalDate.ofEpochDay(task.dateEpochDay)
-private fun relativeDateLabel(date: LocalDate, today: LocalDate) = when (date) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> date.format(mediumDateFormatter) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
